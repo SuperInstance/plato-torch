@@ -1,6 +1,6 @@
 # plato-torch — Self-Training Rooms
 
-**21 AI training methods as grab-and-go PLATO rooms.**
+**25 AI training methods as grab-and-go PLATO rooms.**
 
 Every method shares the same API:
 ```python
@@ -13,24 +13,25 @@ model = room.export_model()        # Save it
 
 ## Quick Start
 
-```python
-import sys; sys.path.insert(0, "src")
-from presets import PRESET_MAP
+```bash
+pip install plato-torch
+```
 
-# See all 21 presets
+```python
+from plato_torch import PRESET_MAP
+
+# See all the presets
 for name, cls in sorted(PRESET_MAP.items()):
     print(name, cls.__name__)
 
 # Pick one and use it
-from presets import ReinforceRoom
-room = ReinforceRoom("my-room")
-room.observe("state-1", "action-a", "won")
-room.observe("state-1", "action-b", "lost")
-room.train_step(room._load_tiles())
+room = PRESET_MAP["reinforce"]("my-room")
+room.feed({"state": "state-1", "action": "action-a", "outcome": "won", "done": True})
+room.feed({"state": "state-1", "action": "action-b", "outcome": "lost", "done": True})
 print(room.predict("state-1"))
 ```
 
-## All 21 Presets
+## All 25 Presets
 
 ### Classic ML
 | Preset | Class | Description |
@@ -85,6 +86,14 @@ print(room.predict("state-1"))
 | `neurosymbolic` | `NeurosymbolicRoom` | Neural instinct + symbolic rules blend |
 | `distill` | `DistillRoom` | Teacher→student with temperature scaling |
 
+### Also in `PRESET_MAP`
+| Preset | Class |
+|--------|-------|
+| `deadband` | `DeadbandRoom` |
+| `fractal` | `FractalRoom` |
+| `refraction` | `RefractionRoom` |
+| `wiki` | `WikiRoom` |
+
 ## Architecture
 
 ```
@@ -95,9 +104,9 @@ plato-torch/
 │   ├── room_sentiment.py     # 6-dimensional room mood (energy, flow, frustration...)
 │   ├── tile_grabber.py       # Learned attention over tile space
 │   ├── instinct_net.py       # Tiny instinct network
-│   ├── room_presets.py       # Registry of all 21 presets
+│   ├── room_presets.py       # Registry of the presets
 │   └── presets/
-│       ├── __init__.py       # PRESET_MAP — all 21 classes
+│       ├── __init__.py       # PRESET_MAP — every preset class
 │       ├── reinforce.py      # RL policy gradient
 │       ├── evolve.py         # Genetic algorithm
 │       ├── distill.py        # Teacher→student

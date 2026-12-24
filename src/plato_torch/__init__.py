@@ -1,5 +1,5 @@
 """plato-torch — Self-training rooms for PLATO."""
-__version__ = "0.5.0a1"
+__version__ = "0.5.1"
 
 from .presets import PRESET_MAP
 from .room_base import RoomBase

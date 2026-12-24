@@ -5,7 +5,6 @@ Based on JC1's insight: "The room is a cognitive scaffold. It's not passive spac
 It's an active participant in thinking."
 
 ref: wiki/cognitive-scaffold.md — four scaffold types, stage enforcement, shaping prompts
-"""
 
 Three scaffold types:
 - LogicScaffold: teaches causality, rigor, step-by-step reasoning

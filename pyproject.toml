@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "plato-torch"
-version = "0.5.0a1"
-description = "PLATO self-training rooms — 21 AI training methods as grab-and-go rooms"
+version = "0.5.1"
+description = "PLATO self-training rooms — 25 AI training methods as grab-and-go rooms"
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.8"
