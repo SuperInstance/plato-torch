@@ -1,6 +1,5 @@
 """PLATO Room Preset Registry — 21 training methods, same API."""
 
-from typing import Any, Dict, List, Optional
 
 
 class TrainingPreset:

@@ -1,7 +1,11 @@
 """LoRARoom – parameter-efficient fine-tuning simulation with statistical fallback."""
+from __future__ import annotations
 
-import json, math, hashlib
+import hashlib
+import json
+import math
 from collections import defaultdict
+
 try:
     from room_base import RoomBase
 except ImportError:
@@ -22,7 +26,7 @@ class LoRARoom(RoomBase):
 
     # ── data ingestion ────────────────────────────────────────────────
 
-    def feed(self, data=None, instruction: str = None, response: str = None):
+    def feed(self, data=None, instruction: str | None = None, response: str | None = None):
         if data is not None and instruction is None:
             if isinstance(data, dict):
                 instruction = data.get('instruction', data.get('input', 'test'))

@@ -9,8 +9,10 @@ Not similarity search — ORTHOGONAL intersection.
 
 API: feed(concept), train_step(), predict(input), export_model()
 """
-from typing import Any, Dict, List, Optional
+from __future__ import annotations
+
 import hashlib
+from typing import Any
 
 
 class RefractionRoom:
@@ -19,11 +21,11 @@ class RefractionRoom:
     def __init__(self, room_id: str = "refraction", prism_count: int = 3, **kwargs):
         self.room_id = room_id
         self.prism_count = prism_count
-        self.concepts: List[Dict] = []
-        self.refractions: List[Dict] = []
+        self.concepts: list[dict] = []
+        self.refractions: list[dict] = []
         self.state = {"total_feeds": 0, "total_refractions": 0, "avg_novelty": 0.0}
 
-    def feed(self, data: Any = None, **kwargs) -> Dict:
+    def feed(self, data: Any = None, **kwargs) -> dict:
         if data is None:
             return {"concepts": len(self.concepts)}
         concept = self._parse_concept(data)
@@ -32,7 +34,7 @@ class RefractionRoom:
             self.state["total_feeds"] += 1
         return {"concepts": len(self.concepts), "ready_for_refraction": len(self.concepts) >= 2}
 
-    def train_step(self, batch: Any = None, **kwargs) -> Dict:
+    def train_step(self, batch: Any = None, **kwargs) -> dict:
         new_refractions = 0
         for i in range(len(self.concepts)):
             for j in range(i + 1, len(self.concepts)):
@@ -58,7 +60,7 @@ class RefractionRoom:
         return {"new_refractions": new_refractions, "total_refractions": len(self.refractions),
                 "avg_novelty": self.state["avg_novelty"]}
 
-    def predict(self, input: Any = None, **kwargs) -> Dict:
+    def predict(self, input: Any = None, **kwargs) -> dict:
         if input is None or not self.concepts:
             return {"best_refraction": None, "total_refractions": len(self.refractions)}
         query = self._parse_concept(input)
@@ -77,14 +79,14 @@ class RefractionRoom:
         return {"best_refraction": None, "orthogonality": round(best_ortho, 4),
                 "total_refractions": len(self.refractions)}
 
-    def export_model(self, **kwargs) -> Dict:
+    def export_model(self, **kwargs) -> dict:
         return {"room_id": self.room_id, "type": "refraction",
                 "concepts": len(self.concepts), "refractions": len(self.refractions),
                 "avg_novelty": self.state["avg_novelty"],
                 "top_refractions": sorted(self.refractions, key=lambda r: r["novelty"], reverse=True)[:5],
                 "doctrine": "Not similarity — REFRACTION. The same idea bent through a different medium."}
 
-    def _parse_concept(self, data: Any) -> Optional[Dict]:
+    def _parse_concept(self, data: Any) -> dict | None:
         if isinstance(data, dict):
             data["id"] = data.get("id", hashlib.md5(str(data).encode()).hexdigest()[:8])
             data.setdefault("domain", "general")
@@ -96,11 +98,11 @@ class RefractionRoom:
                     "quality": 0.5, "tags": data.lower().split()[:5], "content": data[:100]}
         return None
 
-    def _orthogonality(self, a: Dict, b: Dict) -> float:
+    def _orthogonality(self, a: dict, b: dict) -> float:
         domain_match = 0.0 if a.get("domain") != b.get("domain") else 0.5
         tags_a, tags_b = set(a.get("tags", [])), set(b.get("tags", []))
         tag_ortho = (1.0 - len(tags_a & tags_b) / max(len(tags_a | tags_b), 1)) if tags_a and tags_b else 0.5
         return (domain_match + tag_ortho) / 2
 
-    def _synthesize(self, a: Dict, b: Dict) -> str:
+    def _synthesize(self, a: dict, b: dict) -> str:
         return f"{a.get('domain','?')} × {b.get('domain','?')} → new spectrum"

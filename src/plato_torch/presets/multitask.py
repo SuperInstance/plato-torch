@@ -1,7 +1,10 @@
 """Multi-Task Learning preset — one model, multiple related tasks."""
-import json, hashlib
+from __future__ import annotations
+
+import hashlib
+import json
 from collections import defaultdict
-from typing import Dict, List, Optional, Any
+from typing import Any
 
 try:
     from room_base import RoomBase
@@ -21,7 +24,7 @@ class MultitaskRoom(RoomBase):
     def add_task(self, task: str, loss_weight: float = 1.0):
         self._loss_weights[task] = loss_weight
     
-    def feed(self, data=None, **kwargs) -> Dict:
+    def feed(self, data=None, **kwargs) -> dict:
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
         if isinstance(data, dict):
@@ -30,7 +33,7 @@ class MultitaskRoom(RoomBase):
                               context={"task": task})
         return {"status": "invalid"}
     
-    def train_step(self, batch=None) -> Dict:
+    def train_step(self, batch=None) -> dict:
         if batch is None:
             return {"status": "ok", "message": "no batch", "preset": "multitask"}
         for tile in batch:
@@ -46,7 +49,7 @@ class MultitaskRoom(RoomBase):
         
         return {"tasks": len(self._task_heads), "shared_states": len(self._shared)}
     
-    def predict(self, input=None, _dummy=None, _orig= Any, task: str = None) -> Dict:
+    def predict(self, input=None, _dummy=None, _orig= Any, task: str | None = None) -> dict:
         h = hashlib.md5(str(input).encode()).hexdigest()[:8]
         
         # Shared prediction (cross-task)
@@ -67,7 +70,7 @@ class MultitaskRoom(RoomBase):
             "final": task_result or shared_best,
         }
     
-    def export_model(self, format: str = "json") -> Optional[bytes]:
+    def export_model(self, format: str = "json") -> bytes | None:
         model = {"room_id": self.room_id, "preset": "multitask",
                  "tasks": list(self._task_heads.keys()),
                  "loss_weights": dict(self._loss_weights),

@@ -1,9 +1,11 @@
 """
 Neurosymbolic preset — neural instinct + symbolic rules.
 """
-import json, hashlib
+from __future__ import annotations
+
+import hashlib
+import json
 from collections import defaultdict
-from typing import Dict, List, Optional, Any
 
 try:
     from room_base import RoomBase
@@ -25,14 +27,14 @@ class NeurosymbolicRoom(RoomBase):
         """Add a symbolic rule (e.g. 'IF x > 0.7 THEN raise')."""
         self.rules.append(rule)
     
-    def feed(self, data=None, **kwargs) -> Dict:
+    def feed(self, data=None, **kwargs) -> dict:
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
         if isinstance(data, dict):
             return self.observe(data.get("state",""), data.get("action",""), data.get("outcome",""))
         return {"status": "invalid"}
     
-    def train_step(self, batch=None) -> Dict:
+    def train_step(self, batch=None) -> dict:
         if batch is None:
             return {"status": "ok", "message": "no batch", "preset": "neurosymbolic"}
         for tile in batch:
@@ -42,7 +44,7 @@ class NeurosymbolicRoom(RoomBase):
             self._neural[sh][action].append(reward)
         return {"status": "trained", "neural_states": len(self._neural), "rules": len(self.rules)}
     
-    def _evaluate_rules(self, state: str) -> Optional[str]:
+    def _evaluate_rules(self, state: str) -> str | None:
         """Evaluate symbolic rules against state. Return forced action or None."""
         for rule in self.rules:
             # Simple rule evaluation: "IF condition THEN action"
@@ -56,14 +58,14 @@ class NeurosymbolicRoom(RoomBase):
                     return action
         return None
     
-    def _evaluate_neural(self, state_hash: str) -> Optional[str]:
+    def _evaluate_neural(self, state_hash: str) -> str | None:
         """Neural instinct: best action from accumulated pattern data."""
         actions = self._neural.get(state_hash, {})
         if not actions: return None
         scored = {a: sum(rs)/len(rs) for a, rs in actions.items()}
         return max(scored, key=scored.get)
     
-    def predict(self, input=None) -> Dict:
+    def predict(self, input=None) -> dict:
         state = str(input)
         sh = hashlib.md5(state.encode()).hexdigest()[:8]
         
@@ -88,7 +90,7 @@ class NeurosymbolicRoom(RoomBase):
             "rule_weight": self.rule_weight,
         }
     
-    def export_model(self, format: str = "json") -> Optional[bytes]:
+    def export_model(self, format: str = "json") -> bytes | None:
         model = {"room_id": self.room_id, "preset": "neurosymbolic",
                  "rules": self.rules, "neural_states": len(self._neural),
                  "weights": {"neural": self.neural_weight, "rule": self.rule_weight}}

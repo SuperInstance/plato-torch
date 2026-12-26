@@ -7,8 +7,7 @@ as negative space into DeadbandRoom for the next agent.
 
 Pipeline: afterlife.query() → ghost tiles → negative space → DeadbandRoom
 """
-from typing import Any, Dict, List, Optional
-import math
+from __future__ import annotations
 
 
 class GhostInjector:
@@ -19,7 +18,7 @@ class GhostInjector:
         self.weight_scale = weight_scale
         self.ghosts_injected = 0
 
-    def inject(self, deadband_room, ghost_tiles: List[Dict]) -> Dict:
+    def inject(self, deadband_room, ghost_tiles: list[dict]) -> dict:
         """
         Inject ghost tiles into a DeadbandRoom as negative space.
         
@@ -63,7 +62,7 @@ class GhostInjector:
             "cumulative_injected": self.ghosts_injected,
         }
 
-    def extract_new_ghosts(self, deadband_room, agent_id: str, cause: str) -> List[Dict]:
+    def extract_new_ghosts(self, deadband_room, agent_id: str, cause: str) -> list[dict]:
         """
         Extract lessons from a DeadbandRoom for the afterlife.
         Call this when an agent dies to preserve its P0 knowledge.
@@ -82,7 +81,7 @@ class GhostInjector:
         
         return ghosts
 
-    def status(self) -> Dict:
+    def status(self) -> dict:
         return {
             "ghosts_injected": self.ghosts_injected,
             "min_relevance": self.min_relevance,

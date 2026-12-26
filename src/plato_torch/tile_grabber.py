@@ -9,12 +9,12 @@ is a learned attention mechanism over the room's tile space.
 "what's the next step?" It's about PATTERN RECOGNITION of what matters
 in this exact situation, trained from thousands of prior interactions.
 """
+from __future__ import annotations
 
 import hashlib
 import json
 from collections import defaultdict
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
 
 
 class TileGrabber:
@@ -30,15 +30,15 @@ class TileGrabber:
         self.tile_scores = defaultdict(lambda: defaultdict(float))
         self.tile_counts = defaultdict(lambda: defaultdict(int))
     
-    def observe_grab(self, state: str, tiles_grabbed: List[str], reward: float):
+    def observe_grab(self, state: str, tiles_grabbed: list[str], reward: float):
         """Record which tiles were grabbed and how it turned out."""
         state_hash = hashlib.md5(state.encode()).hexdigest()[:8]
         for tile in tiles_grabbed:
             self.tile_scores[state_hash][tile] += reward
             self.tile_counts[state_hash][tile] += 1
     
-    def recommend_tiles(self, state: str, available_tiles: List[str],
-                        top_k: int = 5) -> List[Tuple[str, float]]:
+    def recommend_tiles(self, state: str, available_tiles: list[str],
+                        top_k: int = 5) -> list[tuple[str, float]]:
         """Recommend which tiles to grab for this state.
         
         Returns list of (tile_id, relevance_score) sorted by relevance.

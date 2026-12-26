@@ -12,8 +12,10 @@ Agents navigate by attraction to safety, not avoidance of danger.
 
 API: feed(safe_path), train_step(), predict(state), export_model()
 """
-from typing import Any, Dict, List, Optional
+from __future__ import annotations
+
 import math
+from typing import Any
 
 
 class DeadbandRoom:
@@ -26,9 +28,9 @@ class DeadbandRoom:
         self.channel_radius = channel_radius
         self.decay_rate = decay_rate
         self.negative_space_weight = negative_space_weight
-        self.safe_paths: List[Dict] = []
-        self.negative_spaces: List[Dict] = []  # Where NOT to go (10x value)
-        self.landmarks: List[Dict] = []
+        self.safe_paths: list[dict] = []
+        self.negative_spaces: list[dict] = []  # Where NOT to go (10x value)
+        self.landmarks: list[dict] = []
         self.state = {
             "total_feeds": 0,
             "total_predictions": 0,
@@ -37,7 +39,7 @@ class DeadbandRoom:
             "avg_safety": 0.0,
         }
 
-    def feed(self, data: Any = None, **kwargs) -> Dict:
+    def feed(self, data: Any = None, **kwargs) -> dict:
         """Record a safe path OR a negative space (where rocks are)."""
         if data is None:
             return {"status": "fed_nothing", "channels": len(self.safe_paths),
@@ -64,7 +66,7 @@ class DeadbandRoom:
         return {"status": "channel_recorded", "channels": len(self.safe_paths),
                 "landmarks": len(self.landmarks)}
 
-    def _feed_negative(self, data: Dict) -> Dict:
+    def _feed_negative(self, data: dict) -> dict:
         """Record a negative space — where the rocks ARE. Worth 10x."""
         ns = {
             "position": data.get("position") or data.get("points"),
@@ -76,7 +78,7 @@ class DeadbandRoom:
         return {"status": "negative_space_recorded", "negative_spaces": len(self.negative_spaces),
                 "weight": self.negative_space_weight}
 
-    def train_step(self, batch: Any = None, **kwargs) -> Dict:
+    def train_step(self, batch: Any = None, **kwargs) -> dict:
         """Consolidate. Decay unused landmarks. Strengthen negatives."""
         for lm in self.landmarks:
             lm["weight"] *= (1.0 - self.decay_rate)
@@ -88,7 +90,7 @@ class DeadbandRoom:
         return {"active_landmarks": len(self.landmarks), "negative_spaces": len(self.negative_spaces),
                 "avg_safety": round(self.state["avg_safety"], 4), "channels": len(self.safe_paths)}
 
-    def predict(self, input: Any = None, **kwargs) -> Dict:
+    def predict(self, input: Any = None, **kwargs) -> dict:
         """Predict distance to safe water AND proximity to rocks."""
         self.state["total_predictions"] += 1
         if input is None or (not self.landmarks and not self.negative_spaces):
@@ -133,7 +135,7 @@ class DeadbandRoom:
             "confidence": round(nearest_safe["weight"], 4) if nearest_safe else 0.0,
         }
 
-    def export_model(self, **kwargs) -> Dict:
+    def export_model(self, **kwargs) -> dict:
         return {
             "room_id": self.room_id, "type": "deadband",
             "channels": len(self.safe_paths), "landmarks": len(self.landmarks),
@@ -144,7 +146,7 @@ class DeadbandRoom:
             "fm_integration": "TileDomain::NegativeSpace from plato-tile-spec",
         }
 
-    def _extract_path(self, data: Any) -> Optional[Dict]:
+    def _extract_path(self, data: Any) -> dict | None:
         if isinstance(data, dict):
             points = data.get("points") or data.get("path") or data.get("safe_path")
             if points:

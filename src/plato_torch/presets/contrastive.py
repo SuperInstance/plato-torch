@@ -1,8 +1,10 @@
 """ContrastiveRoom – learns similarity by contrasting anchor/positive/negative triples."""
+from __future__ import annotations
 
 import json
 import math
 from collections import defaultdict
+
 try:
     from room_base import RoomBase
 except ImportError:

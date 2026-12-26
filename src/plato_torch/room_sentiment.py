@@ -8,13 +8,13 @@ the room's randomness in productive directions.
 The room isn't a passive arena. It's an active participant that shapes the
 conditions under which agents learn.
 """
+from __future__ import annotations
 
-import math
-import json
+import importlib.util
 import time
 from collections import deque
-from typing import Dict, List, Optional, Tuple
-from datetime import datetime
+from datetime import datetime, timezone
+from typing import Any
 
 
 class RoomSentiment:
@@ -139,7 +139,7 @@ class RoomSentiment:
             0.15 * self._sentiment["tension"]
         )
     
-    def read(self) -> Dict[str, float]:
+    def read(self) -> dict[str, float]:
         """Read the current room sentiment vector."""
         return dict(self._sentiment)
     
@@ -178,7 +178,7 @@ class BiasedRandomness:
     def __init__(self, sentiment: RoomSentiment):
         self.sentiment = sentiment
     
-    def biased_choice(self, options: List, weights: List[float] = None) -> any:
+    def biased_choice(self, options: list, weights: list[float] | None = None) -> Any:
         """Choose from options with sentiment-biased weights.
         
         If the room is frustrated, bias toward easier/safer options.
@@ -301,23 +301,20 @@ class IncrementalTrainer:
         avg_reward = sum(r for _, r, _ in batch) / len(batch)
         
         # If PyTorch available, do real gradient step
-        try:
-            import torch
+        if importlib.util.find_spec("torch") is not None:
             self._pytorch_step(batch, avg_reward)
-        except ImportError:
+        else:
             self._statistical_step(batch, avg_reward)
     
     def _statistical_step(self, batch, avg_reward):
         """Statistical fallback when no PyTorch."""
         # Update running averages — this IS training, just statistical
-        pass  # TorchRoom's main model handles this
+        # TorchRoom's main model handles this
     
     def _pytorch_step(self, batch, avg_reward):
         """Real PyTorch gradient step on CPU."""
-        import torch
         # Neural weight update from batch
         # Will be wired to InstinctNet/PolicyNet when room has models
-        pass
 
 
 class LiveTileStream:
@@ -369,7 +366,7 @@ class LiveTileStream:
             "sentiment": self.sentiment.read(),
             "sentiment_label": self.sentiment.read_compound(),
             "novel": is_novel,
-            "timestamp": datetime.utcnow().isoformat() + "Z"
+            "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
         }
         
         self._tile_queue.append(tile)
@@ -391,7 +388,7 @@ class LiveTileStream:
         self._tile_queue.clear()
         return count
     
-    def context_for_jepa(self) -> Dict:
+    def context_for_jepa(self) -> dict:
         """Generate context variable for JEPA to consume.
         
         The room's current state, sentiment, and pattern recognition

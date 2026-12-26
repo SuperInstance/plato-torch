@@ -1,9 +1,11 @@
 """
 Few-Shot Learning preset — adapt from 1-5 examples.
 """
-import json, hashlib
+from __future__ import annotations
+
+import hashlib
+import json
 from collections import defaultdict
-from typing import Dict, List, Optional, Any
 
 try:
     from room_base import RoomBase
@@ -20,7 +22,7 @@ class FewshotRoom(RoomBase):
         self._prototypes = defaultdict(lambda: defaultdict(list))  # task → label → [features]
         self._all_tasks = set()
     
-    def feed(self, data=None, **kwargs) -> Dict:
+    def feed(self, data=None, **kwargs) -> dict:
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
         if isinstance(data, dict):
@@ -29,7 +31,7 @@ class FewshotRoom(RoomBase):
             return self.observe(data.get("state",""), data.get("action",""), data.get("outcome",""), context={"task": task})
         return {"status": "invalid"}
     
-    def adapt_from_examples(self, examples: List[Dict], task: str = "new") -> Dict:
+    def adapt_from_examples(self, examples: list[dict], task: str = "new") -> dict:
         """Few-shot adaptation: learn from N examples."""
         self._all_tasks.add(task)
         for ex in examples:
@@ -39,7 +41,7 @@ class FewshotRoom(RoomBase):
             self._prototypes[task][label].append(sh)
         return {"task": task, "examples": len(examples), "labels": list(self._prototypes[task].keys())}
     
-    def train_step(self, batch=None) -> Dict:
+    def train_step(self, batch=None) -> dict:
         if batch is None:
             return {"status": "ok", "message": "no batch", "preset": "fewshot"}
         for tile in batch:
@@ -49,7 +51,7 @@ class FewshotRoom(RoomBase):
             self._prototypes[task][label].append(sh)
         return {"status": "trained", "tasks": len(self._prototypes)}
     
-    def predict(self, input=None) -> Dict:
+    def predict(self, input=None) -> dict:
         h = hashlib.md5(str(input).encode()).hexdigest()[:8]
         # Find closest prototype across all tasks
         best_task = None
@@ -81,7 +83,7 @@ class FewshotRoom(RoomBase):
         
         return {"label": None, "task": None, "confidence": 0.0}
     
-    def export_model(self, format: str = "json") -> Optional[bytes]:
+    def export_model(self, format: str = "json") -> bytes | None:
         model = {"room_id": self.room_id, "preset": "fewshot",
                  "tasks": list(self._prototypes.keys()),
                  "prototypes": {t: {l: len(p) for l, p in ls.items()} for t, ls in self._prototypes.items()}}

@@ -12,8 +12,9 @@ complexity increases.
 Based on simulation data: greedy P2-only = 0/50 success,
 deadband P0+P1+P2 = 50/50 at optimal speed.
 """
-from typing import Any, Dict, List, Optional, Callable
-import math
+from __future__ import annotations
+
+from typing import Any
 
 
 class DeadbandAgent:
@@ -34,11 +35,11 @@ class DeadbandAgent:
         self.name = name
         self.negative_weight = negative_weight
         self.explore_threshold = explore_threshold
-        self.rocks: List[Dict] = []       # P0 knowledge
-        self.channels: List[Dict] = []     # P1 knowledge
-        self.history: List[Dict] = []      # Action log
+        self.rocks: list[dict] = []       # P0 knowledge
+        self.channels: list[dict] = []     # P1 knowledge
+        self.history: list[dict] = []      # Action log
 
-    def act(self, state: Any, goal: Any) -> Dict:
+    def act(self, state: Any, goal: Any) -> dict:
         """
         The Deadband Protocol in one call.
         
@@ -64,14 +65,14 @@ class DeadbandAgent:
         self.history.append({"state": state, "goal": goal, "action": action})
         return action
 
-    def identify_negative_space(self, state: Any) -> List[Dict]:
+    def identify_negative_space(self, state: Any) -> list[dict]:
         """
         P0: Map the rocks. What states lead to failure?
         Override for domain-specific negative space detection.
         """
         return list(self.rocks)  # Return known rocks
 
-    def map_safe_channels(self, state: Any, negatives: List[Dict]) -> List[Dict]:
+    def map_safe_channels(self, state: Any, negatives: list[dict]) -> list[dict]:
         """
         P1: Find safe water. Where CAN the agent operate?
         Override for domain-specific channel mapping.
@@ -80,14 +81,14 @@ class DeadbandAgent:
             return [{"type": "unconstrained", "safety": 1.0}]
         return self.channels if self.channels else []
 
-    def optimize_within_channels(self, goal: Any, channels: List[Dict]) -> Dict:
+    def optimize_within_channels(self, goal: Any, channels: list[dict]) -> dict:
         """
         P2: Best path through safe water.
         Override for domain-specific optimization.
         """
         return {"type": "optimized", "channels": len(channels), "goal": goal}
 
-    def explore_for_channels(self, state: Any, negatives: List[Dict]) -> Dict:
+    def explore_for_channels(self, state: Any, negatives: list[dict]) -> dict:
         """
         Fallback: no safe channels known. Explore to find some.
         """
@@ -102,7 +103,7 @@ class DeadbandAgent:
             "weight": self.negative_weight,
         })
 
-    def status(self) -> Dict:
+    def status(self) -> dict:
         """Current protocol state."""
         return {
             "agent": self.name,

@@ -1,8 +1,9 @@
 """SupervisedRoom — statistical supervised learning from labeled pairs."""
 
-import json
 import hashlib
+import json
 from collections import Counter
+
 try:
     from room_base import RoomBase
 except ImportError:

@@ -29,23 +29,22 @@ Architecture:
     - Combined loss: alpha * KD_loss + (1-alpha) * CE_loss
     - GGUF export: converts student knowledge to llama.cpp format
 """
+from __future__ import annotations
 
 import hashlib
 import json
 import math
-import os
 import random
 import struct
-import time
 from collections import defaultdict
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable
 
 # Optional PyTorch
 try:
     import torch
-    import torch.nn as nn
     import torch.nn.functional as F
+    from torch import nn
     HAS_TORCH = True
 except ImportError:
     torch = None
@@ -65,7 +64,6 @@ except ImportError:
 
 class _StudentNet:
     """Stub when no PyTorch."""
-    pass
 
 if HAS_TORCH:
     class _StudentNet(nn.Module):
@@ -130,29 +128,29 @@ class DistillRoom(RoomBase):
 
         # ── Teacher knowledge ──
         # state_hash → {action → raw logit / score}
-        self._teacher_logits: Dict[str, Dict[str, float]] = defaultdict(
+        self._teacher_logits: dict[str, dict[str, float]] = defaultdict(
             lambda: defaultdict(float)
         )
         # state_hash → {action → count} (for building teacher from data)
-        self._teacher_action_counts: Dict[str, Dict[str, int]] = defaultdict(
+        self._teacher_action_counts: dict[str, dict[str, int]] = defaultdict(
             lambda: defaultdict(int)
         )
 
         # ── Student knowledge ──
         # state_hash → {action → probability}
-        self._student_logits: Dict[str, Dict[str, float]] = defaultdict(
+        self._student_logits: dict[str, dict[str, float]] = defaultdict(
             lambda: defaultdict(float)
         )
 
         # ── Hard labels from real outcomes ──
-        self._hard_labels: Dict[str, Dict[str, int]] = defaultdict(
+        self._hard_labels: dict[str, dict[str, int]] = defaultdict(
             lambda: defaultdict(int)
         )
 
         # ── Neural student (lazy init) ──
         self._student_net = None
         self._optimizer = None
-        self._action_vocab: Dict[str, int] = {}
+        self._action_vocab: dict[str, int] = {}
 
         # ── Stats ──
         self._teacher_samples = 0
@@ -163,7 +161,7 @@ class DistillRoom(RoomBase):
 
     # ── Teacher API ────────────────────────────────────────
 
-    def feed_teacher(self, state: str, logits: Dict[str, float]) -> Dict:
+    def feed_teacher(self, state: str, logits: dict[str, float]) -> dict:
         """Feed teacher's probability distribution for a state.
 
         Args:
@@ -180,7 +178,7 @@ class DistillRoom(RoomBase):
         self._teacher_samples += 1
         return {"state_hash": sh, "actions": len(logits), "teacher_samples": self._teacher_samples}
 
-    def feed_teacher_batch(self, teacher_data: List[Dict[str, Any]]) -> int:
+    def feed_teacher_batch(self, teacher_data: list[dict[str, Any]]) -> int:
         """Feed a batch of teacher knowledge.
 
         Each item: {"state": str, "logits": {action: float}}
@@ -193,8 +191,8 @@ class DistillRoom(RoomBase):
             count += 1
         return count
 
-    def infer_teacher_from_api(self, states: List[str],
-                                api_fn: Callable[[str], Dict[str, float]]) -> int:
+    def infer_teacher_from_api(self, states: list[str],
+                                api_fn: Callable[[str], dict[str, float]]) -> int:
         """Generate teacher labels by calling an external model API.
 
         Args:
@@ -211,7 +209,7 @@ class DistillRoom(RoomBase):
 
     # ── Student API ────────────────────────────────────────
 
-    def feed_student(self, state: str, logits: Dict[str, float]) -> Dict:
+    def feed_student(self, state: str, logits: dict[str, float]) -> dict:
         """Record student's current prediction for comparison."""
         sh = hashlib.md5(state.encode()).hexdigest()[:8]
         for action, value in logits.items():
@@ -221,7 +219,7 @@ class DistillRoom(RoomBase):
 
     # ── RoomBase interface ─────────────────────────────────
 
-    def feed(self, data=None, **kwargs) -> Dict:
+    def feed(self, data=None, **kwargs) -> dict:
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
         """Feed data. Routes to teacher, student, or interaction based on type."""
@@ -246,13 +244,13 @@ class DistillRoom(RoomBase):
                 )
         return {"status": "invalid_data"}
 
-    def train_step(self, batch=None) -> Dict:
+    def train_step(self, batch=None) -> dict:
         if batch is None:
             return {"status": "ok", "message": "no batch", "preset": "distill"}
         """Run one distillation training step on accumulated data."""
         return self.train()
 
-    def train(self) -> Dict:
+    def train(self) -> dict:
         """Full distillation training pass.
 
         1. Build teacher soft distributions from accumulated logits
@@ -303,7 +301,7 @@ class DistillRoom(RoomBase):
         self._save_distill_state()
         return result
 
-    def predict(self, input=None, _dummy=None, _orig= Any) -> Dict:
+    def predict(self, input=None, _dummy=None, _orig= Any) -> dict:
         """Predict using the student model (distilled version)."""
         state = str(input)
         sh = hashlib.md5(state.encode()).hexdigest()[:8]
@@ -327,7 +325,7 @@ class DistillRoom(RoomBase):
             "confidence": min(1.0, len(student_probs) / 5),
         }
 
-    def export_model(self, format: str = "json") -> Optional[bytes]:
+    def export_model(self, format: str = "json") -> bytes | None:
         """Export student model."""
         model = {
             "room_id": self.room_id,
@@ -388,9 +386,9 @@ class DistillRoom(RoomBase):
 
         # Collect all data
         states = list(self._student_logits.keys())
-        actions = sorted(set(
+        actions = sorted({
             a for dist in self._student_logits.values() for a in dist
-        ))
+        })
 
         if not states or not actions:
             # Fallback to JSON if nothing to export
@@ -429,9 +427,6 @@ class DistillRoom(RoomBase):
             for i, sh in enumerate(states):
                 state_index[sh] = i
 
-            # Action index
-            action_index = {a: i for i, a in enumerate(actions)}
-
             # Tensor: n_states × n_actions float matrix
             n_states = len(states)
             n_actions = len(actions)
@@ -457,7 +452,7 @@ class DistillRoom(RoomBase):
 
     # ── Training internals ─────────────────────────────────
 
-    def _train_statistical(self) -> Dict:
+    def _train_statistical(self) -> dict:
         """Statistical distillation: move student toward teacher via EMA."""
         updates = 0
         total_kl = 0.0
@@ -497,7 +492,7 @@ class DistillRoom(RoomBase):
             "student_states": len(self._student_logits),
         }
 
-    def _train_neural(self) -> Optional[Dict]:
+    def _train_neural(self) -> dict | None:
         """Neural distillation with KD loss. Returns None if no PyTorch."""
         if not HAS_TORCH:
             return None
@@ -586,7 +581,7 @@ class DistillRoom(RoomBase):
             "training_states": len(states_list),
         }
 
-    def _build_teacher_from_tiles(self, tiles: List[Dict]):
+    def _build_teacher_from_tiles(self, tiles: list[dict]):
         """Build teacher distributions from accumulated tile rewards."""
         action_rewards = defaultdict(lambda: defaultdict(list))
         for tile in tiles:
@@ -604,7 +599,7 @@ class DistillRoom(RoomBase):
 
     # ── Softmax utilities ──────────────────────────────────
 
-    def _softmax(self, logits: Dict[str, float]) -> Dict[str, float]:
+    def _softmax(self, logits: dict[str, float]) -> dict[str, float]:
         """Standard softmax over a dict of values."""
         if not logits:
             return {}
@@ -613,12 +608,12 @@ class DistillRoom(RoomBase):
         total = sum(exp_vals.values())
         return {k: round(v / total, 6) for k, v in exp_vals.items()}
 
-    def _temperature_softmax(self, logits: Dict[str, float]) -> Dict[str, float]:
+    def _temperature_softmax(self, logits: dict[str, float]) -> dict[str, float]:
         """Temperature-scaled softmax. Higher T = softer distribution."""
         scaled = {k: v / max(self.temperature, 0.01) for k, v in logits.items()}
         return self._softmax(scaled)
 
-    def _encode_state(self, state: str) -> List[float]:
+    def _encode_state(self, state: str) -> list[float]:
         """Encode state string → fixed-dim feature vector."""
         dim = self.state_dim
         h = hashlib.sha256(state.encode()).digest()
@@ -627,7 +622,7 @@ class DistillRoom(RoomBase):
             features.append((h[i % len(h)] / 255.0) * 2 - 1)
         return features
 
-    def _get_teacher_soft(self, state_hash: str) -> Dict[str, float]:
+    def _get_teacher_soft(self, state_hash: str) -> dict[str, float]:
         """Get teacher's soft distribution for a state."""
         raw = dict(self._teacher_logits.get(state_hash, {}))
         if not raw:
@@ -636,7 +631,7 @@ class DistillRoom(RoomBase):
 
     # ── Simulation ─────────────────────────────────────────
 
-    def simulate(self, episodes: int = 100) -> Dict:
+    def simulate(self, episodes: int = 100) -> dict:
         """Simulate: generate synthetic teacher knowledge and distill.
 
         Creates random states with synthetic teacher distributions,
@@ -661,7 +656,7 @@ class DistillRoom(RoomBase):
 
     # ── Query ──────────────────────────────────────────────
 
-    def stats(self) -> Dict:
+    def stats(self) -> dict:
         """Room statistics."""
         return {
             "room_id": self.room_id,
@@ -714,7 +709,7 @@ class DistillRoom(RoomBase):
             for k, v in s.get("hard_labels", {}).items():
                 self._hard_labels[k] = defaultdict(int, v)
             self._action_vocab = s.get("action_vocab", {})
-        except (json.JSONDecodeError, IOError):
+        except (OSError, json.JSONDecodeError):
             pass
 
     def __repr__(self):
@@ -756,6 +751,6 @@ if __name__ == "__main__":
     export_path = room.export_student("/tmp/demo_student.json")
     print(f"  Exported to: {export_path}")
 
-    print(f"\n=== Stats ===")
+    print("\n=== Stats ===")
     for k, v in room.stats().items():
         print(f"  {k}: {v}")

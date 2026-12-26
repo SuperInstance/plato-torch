@@ -1,5 +1,8 @@
 """AdversarialRoom — Red team vs blue team training."""
+from __future__ import annotations
+
 import json
+
 try:
     from room_base import RoomBase
 except ImportError:

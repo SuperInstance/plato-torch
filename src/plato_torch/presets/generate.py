@@ -1,8 +1,10 @@
 """Generative data augmentation room — n-gram based synthetic state generator."""
+from __future__ import annotations
 
 import json
 import random
 from collections import Counter, defaultdict
+
 try:
     from room_base import RoomBase
 except ImportError:
