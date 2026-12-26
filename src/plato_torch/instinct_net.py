@@ -7,8 +7,7 @@ to statistical tables (which still work well with enough data).
 """
 
 try:
-    import torch
-    import torch.nn as nn
+    from torch import nn
     HAS_TORCH = True
 except ImportError:
     HAS_TORCH = False

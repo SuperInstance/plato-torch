@@ -13,21 +13,32 @@ to configure the room for a specific training paradigm. Presets override
 feed/train/predict/export while keeping the core observe→train→simulate→instinct
 pipeline intact.
 """
+from __future__ import annotations
 
-import json
-import os
-import time
-import random
 import hashlib
-from datetime import datetime
-from pathlib import Path
-from typing import Optional, Dict, List, Any, Tuple
+import importlib.util
+import json
+import random
+import time
 from collections import defaultdict
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
 
 try:
-    from .room_sentiment import RoomSentiment, BiasedRandomness, LiveTileStream, IncrementalTrainer
+    from .room_sentiment import (
+        BiasedRandomness,
+        IncrementalTrainer,
+        LiveTileStream,
+        RoomSentiment,
+    )
 except ImportError:
-    from room_sentiment import RoomSentiment, BiasedRandomness, LiveTileStream, IncrementalTrainer
+    from room_sentiment import (
+        BiasedRandomness,
+        IncrementalTrainer,
+        LiveTileStream,
+        RoomSentiment,
+    )
 
 try:
     from .room_base import RoomBase
@@ -35,9 +46,11 @@ except ImportError:
     from room_base import RoomBase
 
 try:
-    from .room_presets import PRESET_REGISTRY as PRESETS, get_preset, TrainingPreset
+    from .room_presets import PRESET_REGISTRY as PRESETS
+    from .room_presets import get_preset
 except ImportError:
-    from room_presets import PRESET_REGISTRY as PRESETS, get_preset, TrainingPreset
+    from room_presets import PRESET_REGISTRY as PRESETS
+    from room_presets import get_preset
 
 
 class TorchRoom(RoomBase):
@@ -69,7 +82,7 @@ class TorchRoom(RoomBase):
                  train_threshold: int = 500,
                  ensign_dir: str = "ensigns",
                  buffer_dir: str = "tile_buffers",
-                 preset: str = None):
+                 preset: str | None = None):
         # Load preset config if specified
         self.preset_name = preset
         self._preset_config = None
@@ -88,7 +101,7 @@ class TorchRoom(RoomBase):
         self.train_threshold = train_threshold
 
         # Merge preset default params
-        self._preset_params: Dict[str, Any] = {}
+        self._preset_params: dict[str, Any] = {}
         if self._preset_config:
             self._preset_params = dict(self._preset_config.default_params)
 
@@ -149,7 +162,7 @@ class TorchRoom(RoomBase):
             return results
         return self.observe(**kwargs) if kwargs else None
 
-    def predict(self, state: str, **kwargs) -> Dict:
+    def predict(self, state: str, **kwargs) -> dict:
         """Predict for a given state. Default delegates to instinct()."""
         return self.instinct(state)
 
@@ -171,7 +184,7 @@ class TorchRoom(RoomBase):
             return b"{}"
         return json.dumps(model, indent=2).encode("utf-8")
 
-    def export(self, format: str = "json", path: str = None, **kwargs) -> str:
+    def export(self, format: str = "json", path: str | None = None, **kwargs) -> str:
         """Export trained model. Default: copy the room model to specified path."""
         model = self._load_model()
         if model is None:
@@ -202,8 +215,8 @@ class TorchRoom(RoomBase):
     # ── Core: Observe ──────────────────────────────────────
 
     def observe(self, state: str, action: str, outcome: str,
-                agent_id: str = "unknown", context: Dict = None,
-                reward: float = None):
+                agent_id: str = "unknown", context: dict | None = None,
+                reward: float | None = None):
         """Record an interaction as a training tile.
 
         Args:
@@ -219,7 +232,7 @@ class TorchRoom(RoomBase):
 
         tile = {
             "room_id": self.room_id,
-            "timestamp": datetime.utcnow().isoformat() + "Z",
+            "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
             "state": state,
             "action": action,
             "outcome": outcome,
@@ -363,7 +376,7 @@ class TorchRoom(RoomBase):
             "room_id": self.room_id,
             "use_case": self.use_case,
             "preset": self.preset_name,
-            "trained_at": datetime.utcnow().isoformat() + "Z",
+            "trained_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
             "tiles_trained_on": len(tiles),
             "train_count": self._train_count + 1,
             "instinct": instinct_map,
@@ -371,8 +384,8 @@ class TorchRoom(RoomBase):
             "strategy_mesh": mesh_map,
             "stats": {
                 "unique_states": len(instinct_map),
-                "unique_actions": len(set(t["action"] for t in tiles)),
-                "agents_seen": len(set(t["agent_id"] for t in tiles)),
+                "unique_actions": len({t["action"] for t in tiles}),
+                "agents_seen": len({t["agent_id"] for t in tiles}),
                 "avg_reward": round(sum(t["reward"] for t in tiles) / len(tiles), 3)
             }
         }
@@ -412,25 +425,17 @@ class TorchRoom(RoomBase):
 
     def _maybe_train_pytorch(self, tiles, epochs, batch_size):
         """If PyTorch is available, train neural networks."""
-        try:
-            import torch
-            import torch.nn as nn
-            from .instinct_net import InstinctNet, PolicyNet
-            # Neural training path — implemented in instinct_net.py
-            # Falls through gracefully if not available
-        except ImportError:
-            pass  # Statistical model is sufficient for v1
+        if importlib.util.find_spec("torch") is None:
+            return  # Statistical model is sufficient for v1
+        # Neural training path — implemented in instinct_net.py
+        # (not wired up yet; the statistical model above is used in the meantime)
 
     def _check_pytorch(self) -> bool:
-        try:
-            import torch
-            return True
-        except ImportError:
-            return False
+        return importlib.util.find_spec("torch") is not None
 
     # ── Core: Instinct Query ───────────────────────────────
 
-    def instinct(self, state: str) -> Dict:
+    def instinct(self, state: str) -> dict:
         """Ask the room's instinct about a state.
 
         Returns the room's "gut feel" — value estimate, suggested action,
@@ -485,7 +490,7 @@ class TorchRoom(RoomBase):
 
     # ── Core: Simulation ───────────────────────────────────
 
-    def simulate(self, episodes: int = 1000, strategies: List[str] = None):
+    def simulate(self, episodes: int = 1000, strategies: list[str] | None = None):
         """Run self-play simulations to generate training data.
 
         The room plays against itself using different strategies,
@@ -585,7 +590,7 @@ class TorchRoom(RoomBase):
 
         return "act"
 
-    def _simulate_outcome(self, state: str, action: str, model) -> Tuple[str, float]:
+    def _simulate_outcome(self, state: str, action: str, model) -> tuple[str, float]:
         """Simulate an outcome from a state-action pair."""
         # Simple heuristic — can be overridden
         if "raise" in action or "all_in" in action:
@@ -614,7 +619,7 @@ class TorchRoom(RoomBase):
 
     # ── Core: Wisdom ───────────────────────────────────────
 
-    def wisdom(self) -> Dict:
+    def wisdom(self) -> dict:
         """Get the room's accumulated wisdom and stats."""
         model = self._load_model()
         tiles = self._count_tiles()
@@ -656,14 +661,14 @@ class TorchRoom(RoomBase):
     def _count_tiles(self) -> int:
         return len(list(self.buffer_dir.glob("tile_*.json")))
 
-    def _load_tiles(self) -> List[Dict]:
+    def _load_tiles(self) -> list[dict]:
         tiles = []
         for f in sorted(self.buffer_dir.glob("tile_*.json")):
             with open(f) as fh:
                 tiles.append(json.load(fh))
         return tiles
 
-    def _load_model(self) -> Optional[Dict]:
+    def _load_model(self) -> dict | None:
         model_path = self.ensign_dir / "room_model.json"
         if model_path.exists():
             with open(model_path) as f:
@@ -718,6 +723,6 @@ if __name__ == "__main__":
     print(f"72o early position: {feel2}")
 
     # Room wisdom
-    print(f"\n=== Room wisdom ===")
+    print("\n=== Room wisdom ===")
     import pprint
     pprint.pprint(room.wisdom())

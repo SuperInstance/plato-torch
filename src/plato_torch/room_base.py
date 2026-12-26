@@ -6,17 +6,16 @@ Same interface, different training paradigm underneath.
 
 ref: wiki/room-base.md — why pure Python, the API contract, design decisions
 """
+from __future__ import annotations
 
-import json
-import os
-import time
 import hashlib
+import json
 import random
+import time
 from abc import ABC, abstractmethod
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Optional, Any, Tuple
-from collections import defaultdict
+from typing import Any
 
 
 class RoomBase(ABC):
@@ -57,30 +56,26 @@ class RoomBase(ABC):
     # ── Abstract interface (every preset must implement) ──
     
     @abstractmethod
-    def feed(self, data: Any, **kwargs) -> Dict:
+    def feed(self, data: Any, **kwargs) -> dict:
         """Feed data into the room. Format depends on preset."""
-        pass
     
     @abstractmethod
-    def train_step(self, batch: List[Dict]) -> Dict:
+    def train_step(self, batch: list[dict]) -> dict:
         """One training step on a batch of data."""
-        pass
     
     @abstractmethod
     def predict(self, input: Any) -> Any:
         """Inference using the trained model."""
-        pass
     
     @abstractmethod
-    def export_model(self, format: str = "json") -> Optional[bytes]:
+    def export_model(self, format: str = "json") -> bytes | None:
         """Export the trained model in the specified format."""
-        pass
     
     # ── Common interface (shared across all presets) ──
     
     def observe(self, state: str, action: str, outcome: str,  # ref: wiki/room-base.md#L31 — tile recording with reward tracking
-                agent_id: str = "unknown", context: Dict = None,
-                reward: float = None) -> Dict:
+                agent_id: str = "unknown", context: dict | None = None,
+                reward: float | None = None) -> dict:
         """Record an interaction. Works for all presets."""
         if reward is None:
             reward = self._infer_reward(state, action, outcome)
@@ -88,7 +83,7 @@ class RoomBase(ABC):
         tile = {
             "room_id": self.room_id,
             "preset": self.preset,
-            "timestamp": datetime.utcnow().isoformat() + "Z",
+            "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
             "state": state,
             "action": action,
             "outcome": outcome,
@@ -108,7 +103,7 @@ class RoomBase(ABC):
         if self._count_tiles() >= self.train_threshold and self._should_train():
             self.train()
     
-    def train(self) -> Dict:
+    def train(self) -> dict:
         """Full training run on accumulated data."""
         tiles = self._load_tiles()
         if not tiles:
@@ -123,7 +118,7 @@ class RoomBase(ABC):
         result["train_count"] = self._train_count
         return result
     
-    def simulate(self, episodes: int = 100) -> Dict:
+    def simulate(self, episodes: int = 100) -> dict:
         """Run self-play simulations (override in subclasses for domain-specific)."""
         tiles_generated = 0
         for ep in range(episodes):
@@ -134,7 +129,7 @@ class RoomBase(ABC):
             tiles_generated += 1
         return {"episodes": episodes, "tiles_generated": tiles_generated}
     
-    def wisdom(self) -> Dict:
+    def wisdom(self) -> dict:
         """Room's accumulated knowledge and stats."""
         return {
             "room_id": self.room_id,
@@ -149,7 +144,11 @@ class RoomBase(ABC):
     def sentiment(self):
         """Lazy-load sentiment tracker."""
         if self._sentiment is None:
-            from room_sentiment import RoomSentiment, BiasedRandomness
+            try:
+                from .room_sentiment import BiasedRandomness, RoomSentiment
+            except ImportError:
+                # Source layout (src/ on sys.path) — top-level module.
+                from room_sentiment import BiasedRandomness, RoomSentiment
             self._sentiment = RoomSentiment()
             self._biased_random = BiasedRandomness(self._sentiment)
         return self._sentiment
@@ -168,7 +167,7 @@ class RoomBase(ABC):
         if self._last_train_time is None: return True
         return (time.time() - self._last_train_time) > 300
     
-    def _write_tile(self, tile: Dict):
+    def _write_tile(self, tile: dict):
         ts = int(time.time() * 1000)
         path = self.buffer_dir / f"tile_{ts}_{random.randint(0,9999):04d}.json"
         with open(path, "w") as f:
@@ -177,7 +176,7 @@ class RoomBase(ABC):
     def _count_tiles(self) -> int:
         return len(list(self.buffer_dir.glob("tile_*.json")))
     
-    def _load_tiles(self) -> List[Dict]:
+    def _load_tiles(self) -> list[dict]:
         tiles = []
         for f in sorted(self.buffer_dir.glob("tile_*.json")):
             with open(f) as fh:
@@ -190,7 +189,7 @@ class RoomBase(ABC):
     def _pick_simulated_action(self, state: str) -> str:
         return random.choice(["act_a", "act_b", "act_c"])
     
-    def _simulate_outcome(self, state: str, action: str) -> Tuple[str, float]:
+    def _simulate_outcome(self, state: str, action: str) -> tuple[str, float]:
         return ("neutral", random.uniform(-1, 1))
     
     def _state_file(self) -> Path:

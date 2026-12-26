@@ -9,15 +9,13 @@ Usage:
     python tile_ref_scanner.py gaps /path/to/repo
     python tile_ref_scanner.py graph /path/to/repo
 """
+from __future__ import annotations
 
+import json
 import os
 import re
-import json
-import hashlib
 from collections import defaultdict
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
-
 
 # ref: wiki/page.md#L42 or ref: wiki/page.md or ref: docs/architecture.md#L15
 REF_PATTERN = re.compile(r'ref:\s*(\S+?)(?:#L(\d+))?\s*(?:—|-)?\s*(.*?)$', re.MULTILINE)
@@ -30,12 +28,12 @@ class TileRefScanner:
     def __init__(self, repo_path: str, wiki_path: str = "wiki"):
         self.repo_path = Path(repo_path)
         self.wiki_path = self.repo_path / wiki_path
-        self.refs: List[Dict] = []
-        self.gaps: List[Dict] = []
-        self.graph: Dict[str, List[str]] = defaultdict(list)  # file → [wiki pages]
-        self.wiki_pages: Dict[str, List[str]] = {}  # page → [lines]
+        self.refs: list[dict] = []
+        self.gaps: list[dict] = []
+        self.graph: dict[str, list[str]] = defaultdict(list)  # file → [wiki pages]
+        self.wiki_pages: dict[str, list[str]] = {}  # page → [lines]
     
-    def scan(self) -> Dict:
+    def scan(self) -> dict:
         """Scan all code files for ref: comments."""
         self.refs = []
         code_extensions = {'.py', '.rs', '.c', '.h', '.ts', '.js', '.go', '.zig', '.toml', '.yaml'}
@@ -65,10 +63,10 @@ class TileRefScanner:
             "total_refs": len(self.refs),
             "valid_refs": sum(1 for r in self.refs if r["valid"]),
             "invalid_refs": sum(1 for r in self.refs if not r["valid"]),
-            "files_with_refs": len(set(r["source_file"] for r in self.refs)),
+            "files_with_refs": len({r["source_file"] for r in self.refs}),
         }
     
-    def find_gaps(self) -> List[Dict]:
+    def find_gaps(self) -> list[dict]:
         """Find functions/methods that lack ref: comments."""
         self.gaps = []
         code_extensions = {'.py', '.rs', '.c', '.h', '.ts', '.js', '.go'}
@@ -113,7 +111,7 @@ class TileRefScanner:
         self.gaps.sort(key=lambda g: g["priority"], reverse=True)
         return self.gaps
     
-    def build_navigation_tiles(self, output_path: str = "nav_tiles.json") -> Dict:
+    def build_navigation_tiles(self, output_path: str = "nav_tiles.json") -> dict:
         """Build navigation tiles from the reference graph."""
         tiles = []
         
@@ -148,7 +146,7 @@ class TileRefScanner:
             "output": str(output),
         }
     
-    def _walk_files(self, extensions: set) -> List[Path]:
+    def _walk_files(self, extensions: set) -> list[Path]:
         """Walk repo and return files with given extensions."""
         files = []
         skip_dirs = {'.git', 'node_modules', '__pycache__', 'target', 'build', '.cargo', 'dist'}
@@ -159,7 +157,7 @@ class TileRefScanner:
                     files.append(Path(root) / fn)
         return files
     
-    def _validate_ref(self, target: str, line: Optional[str]) -> bool:
+    def _validate_ref(self, target: str, line: str | None) -> bool:
         """Check if a reference target exists."""
         # Check wiki path
         full_path = self.repo_path / target
@@ -171,11 +169,9 @@ class TileRefScanner:
             return True
         # Check docs/ prefix
         docs_path = self.repo_path / "docs" / target
-        if docs_path.exists():
-            return True
-        return False
+        return bool(docs_path.exists())
     
-    def _estimate_complexity(self, func_name: str, lines: List[str], def_line: int) -> int:
+    def _estimate_complexity(self, func_name: str, lines: list[str], def_line: int) -> int:
         """Estimate function complexity for prioritization."""
         # Simple heuristic: count lines until next def/fn
         func_lines = 0
@@ -198,14 +194,14 @@ class TileRefScanner:
         
         return max(score, 1)
     
-    def stats(self) -> Dict:
+    def stats(self) -> dict:
         return {
             "refs_found": len(self.refs),
             "valid": sum(1 for r in self.refs if r["valid"]),
             "invalid": sum(1 for r in self.refs if not r["valid"]),
             "gaps_found": len(self.gaps),
-            "files_with_refs": len(set(r["source_file"] for r in self.refs)),
-            "wiki_pages_referenced": len(set(r["target"] for r in self.refs)),
+            "files_with_refs": len({r["source_file"] for r in self.refs}),
+            "wiki_pages_referenced": len({r["target"] for r in self.refs}),
         }
 
 

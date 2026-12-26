@@ -1,8 +1,9 @@
 """MetaLearnRoom — learns fast-adaptation profiles per task. Pure Python, no numpy."""
+from __future__ import annotations
 
-import json, math, hashlib
+import hashlib
+import json
 from collections import defaultdict
-from typing import Dict, List, Optional, Any
 
 try:
     from room_base import RoomBase
@@ -19,7 +20,7 @@ class MetaLearnRoom(RoomBase):
         self._task_actions = {}     # task → {state_hash → best_action}
         self._buffer = defaultdict(list)
 
-    def feed(self, data=None, **kwargs) -> Dict:
+    def feed(self, data=None, **kwargs) -> dict:
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
         if isinstance(data, dict):
@@ -28,12 +29,12 @@ class MetaLearnRoom(RoomBase):
                               context={"task": task})
         return {"status": "invalid"}
 
-    def add_task(self, task: str, examples: List[Dict]):
+    def add_task(self, task: str, examples: list[dict]):
         """Add examples for a task."""
         for ex in examples:
             self._buffer[task].append(ex)
 
-    def train_step(self, batch=None) -> Dict:
+    def train_step(self, batch=None) -> dict:
         if batch is None:
             return {"status": "ok", "message": "no batch", "preset": "meta_learn"}
         for tile in batch:
@@ -54,7 +55,7 @@ class MetaLearnRoom(RoomBase):
 
         return {"status": "trained", "tasks": len(self._task_centroids)}
 
-    def _distance(self, query_features: Dict, task: str) -> float:
+    def _distance(self, query_features: dict, task: str) -> float:
         """Cosine-like distance between query and task centroid."""
         centroid = self._task_centroids.get(task, {})
         if not centroid:
@@ -65,7 +66,7 @@ class MetaLearnRoom(RoomBase):
             return float('inf')
         return 1.0 / (len(shared) + 1)  # more overlap = smaller distance
 
-    def predict(self, input=None) -> Dict:
+    def predict(self, input=None) -> dict:
         state = str(input)
         sh = hashlib.md5(state.encode()).hexdigest()[:8]
         query_features = {sh: 1}
@@ -85,7 +86,7 @@ class MetaLearnRoom(RoomBase):
 
         return {"action": None, "task": best_task, "adapted_in": 0}
 
-    def export_model(self, format: str = "json") -> Optional[bytes]:
+    def export_model(self, format: str = "json") -> bytes | None:
         model = {"room_id": self.room_id, "preset": "meta_learn",
                  "tasks": list(self._task_centroids.keys()),
                  "centroid_sizes": {t: len(c) for t, c in self._task_centroids.items()}}

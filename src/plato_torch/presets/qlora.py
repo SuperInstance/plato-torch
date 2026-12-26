@@ -1,7 +1,9 @@
 """QLoRA preset — 4-bit quantized LoRA fine-tuning simulation."""
-import json, hashlib
+from __future__ import annotations
+
+import hashlib
+import json
 from collections import defaultdict
-from typing import Dict, List, Optional, Any
 
 try:
     from room_base import RoomBase
@@ -27,14 +29,14 @@ class QLoRARoom(RoomBase):
         levels = 2 ** bits
         return round(value * levels) / levels
     
-    def feed(self, data=None, **kwargs) -> Dict:
+    def feed(self, data=None, **kwargs) -> dict:
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
         if isinstance(data, dict):
             return self.observe(data.get("state",""), data.get("action",""), data.get("outcome",""))
         return {"status": "invalid"}
     
-    def train_step(self, batch=None) -> Dict:
+    def train_step(self, batch=None) -> dict:
         if batch is None:
             return {"status": "ok", "message": "no batch", "preset": "qlora"}
         for tile in batch:
@@ -57,7 +59,7 @@ class QLoRARoom(RoomBase):
             "avg_precision_loss": round(self._precision_loss / max(len(batch), 1), 4),
         }
     
-    def predict(self, input=None) -> Dict:
+    def predict(self, input=None) -> dict:
         h = hashlib.md5(str(input).encode()).hexdigest()[:8]
         
         # Base prediction (quantized frequency)
@@ -79,7 +81,7 @@ class QLoRARoom(RoomBase):
         return {"action": best, "combined_scores": results,
                 "quantization": self.quantization, "rank": self.rank}
     
-    def export_model(self, format: str = "json") -> Optional[bytes]:
+    def export_model(self, format: str = "json") -> bytes | None:
         model = {
             "room_id": self.room_id, "preset": "qlora",
             "quantization": self.quantization, "rank": self.rank,

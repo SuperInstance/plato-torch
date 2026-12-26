@@ -1,8 +1,8 @@
 """FederateRoom — federated averaging across multiple agents. Pure Python, no numpy."""
+from __future__ import annotations
 
-import json, hashlib
+import json
 from collections import defaultdict
-from typing import Dict, List, Optional, Any
 
 try:
     from room_base import RoomBase
@@ -19,7 +19,7 @@ class FederateRoom(RoomBase):
         self._consensus = defaultdict(lambda: defaultdict(float))  # merged model
         self.round_num = 0
 
-    def feed(self, data=None, **kwargs) -> Dict:
+    def feed(self, data=None, **kwargs) -> dict:
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
         if isinstance(data, dict):
@@ -31,7 +31,7 @@ class FederateRoom(RoomBase):
             return {"agent": agent_id, "updates_received": len(updates)}
         return {"status": "invalid"}
 
-    def local_update(self, agent_id: str, gradients: Dict) -> Dict:
+    def local_update(self, agent_id: str, gradients: dict) -> dict:
         """Accept gradient-like updates from an agent."""
         if agent_id not in self._agent_models:
             self._agent_models[agent_id] = {}
@@ -39,7 +39,7 @@ class FederateRoom(RoomBase):
             self._agent_models[agent_id][key] = self._agent_models[agent_id].get(key, 0) + value
         return {"agent": agent_id, "accepted": True}
 
-    def train_step(self, batch=None) -> Dict:
+    def train_step(self, batch=None) -> dict:
         if batch is None:
             return {"status": "ok", "message": "no batch", "preset": "federate"}
         """Federated averaging: merge all agent models into consensus."""
@@ -65,7 +65,7 @@ class FederateRoom(RoomBase):
         return {"round": self.round_num, "agents": len(self._agent_models),
                 "consensus_keys": len(self._consensus)}
 
-    def predict(self, input=None) -> Dict:
+    def predict(self, input=None) -> dict:
         """Consensus prediction."""
         key = str(input)
         value = self._consensus.get(key, 0)
@@ -74,7 +74,7 @@ class FederateRoom(RoomBase):
         return {"consensus_value": round(value, 3), "nearby": nearby,
                 "agents": len(self._agent_models), "round": self.round_num}
 
-    def export_model(self, format: str = "json") -> Optional[bytes]:
+    def export_model(self, format: str = "json") -> bytes | None:
         model = {"room_id": self.room_id, "preset": "federate",
                  "round": self.round_num, "agents": list(self._agent_models.keys()),
                  "consensus_size": len(self._consensus)}

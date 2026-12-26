@@ -15,11 +15,9 @@ Each scaffold wraps a room preset and adds cognitive shaping: assertions that
 reject invalid outputs, state machines that enforce reasoning steps, and
 word anchors that focus attention.
 """
+from __future__ import annotations
 
 import json
-import hashlib
-from collections import defaultdict
-from typing import Dict, List, Optional, Any
 from enum import Enum
 
 
@@ -88,34 +86,35 @@ class CognitiveScaffold:
             ]
             self.word_anchors = ["watch", "try", "show me", "again", "got it"]
     
-    def validate(self, agent_output: str, current_state: str = None) -> Dict:
+    def validate(self, agent_output: str, current_state: str | None = None) -> dict:
         """Validate agent output against scaffold assertions.
         
         Returns validation result with rejection reason if any assertion fails.
         """
         state = current_state or self.state
         rejections = []
+        anchors_used = []
         
         # Check state machine
         if state in self.states:
-            state_idx = self.states.index(state)
-            
             # Logic: must have evidence for claims
-            if self.scaffold_type == ScaffoldType.LOGIC:
-                if state == "CONCLUSION" and "therefore" not in agent_output.lower() and "because" not in agent_output.lower():
-                    rejections.append("Logic scaffold: conclusion must follow from reasoning (use 'therefore' or 'because')")
+            if (self.scaffold_type == ScaffoldType.LOGIC
+                    and state == "CONCLUSION"
+                    and "therefore" not in agent_output.lower()
+                    and "because" not in agent_output.lower()):
+                rejections.append("Logic scaffold: conclusion must follow from reasoning (use 'therefore' or 'because')")
             
             # Debug: can't jump to FIX without REPRODUCE
-            if self.scaffold_type == ScaffoldType.DEBUG:
-                if state == "IDENTIFY" and ("fix" in agent_output.lower() or "solution" in agent_output.lower()):
-                    rejections.append("Debug scaffold: must REPRODUCE before FIX. Don't jump ahead.")
+            if (self.scaffold_type == ScaffoldType.DEBUG
+                    and state == "IDENTIFY"
+                    and ("fix" in agent_output.lower() or "solution" in agent_output.lower())):
+                rejections.append("Debug scaffold: must REPRODUCE before FIX. Don't jump ahead.")
             
             # Creative: synthesis must combine concepts
-            if self.scaffold_type == ScaffoldType.CREATIVE:
-                if state == "SYNTHESIS":
-                    concepts = [w for w in agent_output.lower().split() if len(w) > 4]
-                    if len(set(concepts)) < 2:
-                        rejections.append("Creative scaffold: synthesis must combine at least 2 distinct concepts")
+            if self.scaffold_type == ScaffoldType.CREATIVE and state == "SYNTHESIS":
+                concepts = [w for w in agent_output.lower().split() if len(w) > 4]
+                if len(set(concepts)) < 2:
+                    rejections.append("Creative scaffold: synthesis must combine at least 2 distinct concepts")
             
             # Check word anchors — reward outputs that use them
             anchors_used = [a for a in self.word_anchors if a.lower() in agent_output.lower()]
@@ -125,7 +124,7 @@ class CognitiveScaffold:
             "rejections": rejections,
             "state": state,
             "scaffold": self.scaffold_type.value,
-            "anchors_used": anchors_used if 'anchors_used' in dir() else [],
+            "anchors_used": anchors_used,
         }
         
         if not result["valid"]:
@@ -137,7 +136,7 @@ class CognitiveScaffold:
         
         return result
     
-    def advance(self, agent_output: str = "") -> Dict:
+    def advance(self, agent_output: str = "") -> dict:
         """Try to advance to the next state in the state machine."""
         current_idx = self.states.index(self.state) if self.state in self.states else 0
         
@@ -194,7 +193,7 @@ Past episodes in this room: {len(self.episodes)} ({sum(1 for e in self.episodes 
 
 The room is teaching you how to think. Follow the stages. Respect the assertions. Use the anchors."""
     
-    def export(self) -> Dict:
+    def export(self) -> dict:
         """Export scaffold state for persistence."""
         return {
             "room_id": self.room_id,

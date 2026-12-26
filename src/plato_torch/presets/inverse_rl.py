@@ -1,7 +1,9 @@
 """Inverse RL preset — observe expert, infer reward function."""
-import json, hashlib
+from __future__ import annotations
+
+import hashlib
+import json
 from collections import defaultdict
-from typing import Dict, List, Optional, Any
 
 try:
     from room_base import RoomBase
@@ -17,21 +19,21 @@ class InverseRLRoom(RoomBase):
         self._expert_states = defaultdict(list)  # state_hash → [actions]
         self._inferred_rewards = defaultdict(lambda: defaultdict(float))  # state → action → reward
     
-    def feed(self, data=None, **kwargs) -> Dict:
+    def feed(self, data=None, **kwargs) -> dict:
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
         if isinstance(data, dict):
             return self.observe(data.get("state",""), data.get("action",""), data.get("outcome",""))
         return {"status": "invalid"}
     
-    def observe_expert(self, demonstrations: List[Dict]) -> Dict:
+    def observe_expert(self, demonstrations: list[dict]) -> dict:
         """Bulk-load expert demonstrations."""
         for demo in demonstrations:
             self.observe(demo.get("state",""), demo.get("action",""), demo.get("outcome",""),
                         agent_id="expert")
         return {"demos_loaded": len(demonstrations)}
     
-    def train_step(self, batch=None) -> Dict:
+    def train_step(self, batch=None) -> dict:
         if batch is None:
             return {"status": "ok", "message": "no batch", "preset": "inverse_rl"}
         """Infer reward function from expert behavior using inverse RL heuristic.
@@ -59,7 +61,7 @@ class InverseRLRoom(RoomBase):
         
         return {"status": "inferred", "states_analyzed": len(state_actions)}
     
-    def predict(self, input=None) -> Dict:
+    def predict(self, input=None) -> dict:
         h = hashlib.md5(str(input).encode()).hexdigest()[:8]
         rewards = dict(self._inferred_rewards.get(h, {}))
         if rewards:
@@ -67,7 +69,7 @@ class InverseRLRoom(RoomBase):
             return {"inferred_rewards": rewards, "expert_would_choose": best}
         return {"inferred_rewards": {}, "expert_would_choose": None}
     
-    def export_model(self, format: str = "json") -> Optional[bytes]:
+    def export_model(self, format: str = "json") -> bytes | None:
         model = {"room_id": self.room_id, "preset": "inverse_rl",
                  "inferred_rewards": {k: dict(v) for k, v in self._inferred_rewards.items()}}
         return json.dumps(model, indent=2).encode()

@@ -1,15 +1,15 @@
 """Tests for plato-torch room self-training."""
 
 import json
-import tempfile
 import os
-from pathlib import Path
 import sys
+import tempfile
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from plato_torch.torch_room import TorchRoom
 from plato_torch.tile_grabber import TileGrabber
+from plato_torch.torch_room import TorchRoom
 
 
 def test_room_observe():
@@ -135,6 +135,7 @@ def test_tile_grabber():
     assert len(recs) <= 3
     # Aggression tile should rank high for strong late position
     tile_ids = [r[0] for r in recs]
+    assert "aggression_tile" in tile_ids
     print(f"  Recommended tiles: {recs}")
     print("✅ test_tile_grabber passed")
 

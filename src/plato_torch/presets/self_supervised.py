@@ -1,8 +1,10 @@
 """SelfSupervisedRoom — JEPA-style masked prediction for representation learning."""
+from __future__ import annotations
 
 import json
-import random
 import math
+import random
+
 try:
     from room_base import RoomBase
 except ImportError:

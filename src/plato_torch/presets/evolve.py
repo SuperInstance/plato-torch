@@ -15,16 +15,13 @@ Usage:
     room.evolve(generations=10)
     best = room.best_genome()
 """
+from __future__ import annotations
 
 import copy
 import hashlib
 import json
 import math
 import random
-import time
-from collections import defaultdict
-from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
 
 try:
     import torch
@@ -129,11 +126,11 @@ class EvolveRoom(RoomBase):
         self.tournament_k = tournament_k
         self.diversity_threshold = diversity_threshold
 
-        self.population: List[Genome] = []
+        self.population: list[Genome] = []
         self.generation = 0
         self._best_ever = None
-        self._gene_keys: List[str] = []
-        self._fitness_history: List[Dict] = []
+        self._gene_keys: list[str] = []
+        self._fitness_history: list[dict] = []
         self._load_population()
 
     def seed_population(self, gene_keys=None, initial_genes=None):
@@ -317,7 +314,7 @@ class EvolveRoom(RoomBase):
             self.population = [Genome.from_dict(g) for g in d.get("population", [])]
             if d.get("best_ever"): self._best_ever = Genome.from_dict(d["best_ever"])
             self._fitness_history = d.get("fitness_history", [])
-        except (json.JSONDecodeError, IOError):
+        except (OSError, json.JSONDecodeError):
             pass
 
     def _save_population(self):

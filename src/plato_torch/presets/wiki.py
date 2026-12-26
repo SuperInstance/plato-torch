@@ -12,12 +12,10 @@ The WikiRoom IS the ship computer for rooms like:
 - Code review workshop (PRs as rooms, review comments as tiles)
 - Asset generation studio (ideas as rooms, variants as tiles)
 """
+from __future__ import annotations
 
 import json
-import hashlib
 import time
-from collections import defaultdict
-from typing import Dict, List, Optional, Any
 
 try:
     from room_base import RoomBase
@@ -29,7 +27,7 @@ class WikiEntry:
     """A compiled knowledge entry in the room wiki."""
     
     def __init__(self, topic: str, content: str, abstraction_level: int = 0,
-                 compiled_by: str = "unknown", source_tiles: List[str] = None):
+                 compiled_by: str = "unknown", source_tiles: list[str] | None = None):
         self.topic = topic
         self.content = content
         self.abstraction_level = abstraction_level  # 0=overview, 5=expert detail
@@ -55,15 +53,15 @@ class WikiRoom(RoomBase):
     
     def __init__(self, room_id: str = "wiki", **kwargs):
         super().__init__(room_id, preset="wiki", **kwargs)
-        self._wiki: Dict[str, WikiEntry] = {}  # topic → entry
-        self._schemas: Dict[str, Dict] = {}  # compiled task schemas
-        self._stuck_log: List[Dict] = []  # ralph-wiggum stuck events
-        self._task_queue: List[Dict] = []  # pending tasks for cheap models
-        self._completed_tasks: List[Dict] = []
+        self._wiki: dict[str, WikiEntry] = {}  # topic → entry
+        self._schemas: dict[str, dict] = {}  # compiled task schemas
+        self._stuck_log: list[dict] = []  # ralph-wiggum stuck events
+        self._task_queue: list[dict] = []  # pending tasks for cheap models
+        self._completed_tasks: list[dict] = []
         self._stuck_threshold = kwargs.get("stuck_threshold", 0.3)
     
     def compile_wiki(self, topic: str, content: str, abstraction_level: int = 0,
-                     compiled_by: str = "unknown", source_tiles: List[str] = None) -> Dict:
+                     compiled_by: str = "unknown", source_tiles: list[str] | None = None) -> dict:
         """Big model compiles knowledge into the wiki.
         
         This is the 'captain explaining to the greenhorn' step.
@@ -72,9 +70,9 @@ class WikiRoom(RoomBase):
         self._wiki[topic] = entry
         return {"topic": topic, "level": abstraction_level, "compiled_by": compiled_by}
     
-    def compile_schema(self, task_type: str, instructions: List[str],
-                       prerequisites: List[str] = None, 
-                       cheap_model_hints: List[str] = None) -> Dict:
+    def compile_schema(self, task_type: str, instructions: list[str],
+                       prerequisites: list[str] | None = None, 
+                       cheap_model_hints: list[str] | None = None) -> dict:
         """Big model compiles a task schema for cheap model consumption.
         
         A schema is a simplified plan that a cheap model can follow:
@@ -92,7 +90,7 @@ class WikiRoom(RoomBase):
         self._schemas[task_type] = schema
         return schema
     
-    def lookup(self, topic: str) -> Optional[str]:
+    def lookup(self, topic: str) -> str | None:
         """Cheap model looks up wiki knowledge."""
         entry = self._wiki.get(topic)
         if entry:
@@ -105,12 +103,12 @@ class WikiRoom(RoomBase):
                 return entry.content
         return None
     
-    def lookup_schema(self, task_type: str) -> Optional[Dict]:
+    def lookup_schema(self, task_type: str) -> dict | None:
         """Cheap model looks up a compiled task schema."""
         return self._schemas.get(task_type)
     
     def report_stuck(self, agent_id: str, task: str, tried: str,
-                     wiki_topics_checked: List[str] = None) -> Dict:
+                     wiki_topics_checked: list[str] | None = None) -> dict:
         """Ralph-wiggum pattern: cheap model reports it's stuck.
         
         This is the 'greenhorn asking the captain' step.
@@ -138,7 +136,7 @@ class WikiRoom(RoomBase):
             "needs_big_model": resolution is None,
         }
     
-    def feed(self, data=None, **kwargs) -> Dict:
+    def feed(self, data=None, **kwargs) -> dict:
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
         if isinstance(data, dict):
@@ -168,7 +166,7 @@ class WikiRoom(RoomBase):
             return self.observe(data.get("state",""), data.get("action",""), data.get("outcome",""))
         return {"status": "invalid"}
     
-    def train_step(self, batch=None) -> Dict:
+    def train_step(self, batch=None) -> dict:
         if batch is None:
             return {"status": "ok", "message": "no batch", "preset": "wiki"}
         """Process tiles: extract knowledge, update wiki helpfulness."""
@@ -192,7 +190,7 @@ class WikiRoom(RoomBase):
             "completed_tasks": len(self._completed_tasks),
         }
     
-    def predict(self, input=None) -> Dict:
+    def predict(self, input=None) -> dict:
         """Look up wiki knowledge for the given input."""
         result = self.lookup(str(input))
         schema = self.lookup_schema(str(input))
@@ -203,7 +201,7 @@ class WikiRoom(RoomBase):
             "has_knowledge": result is not None or schema is not None,
         }
     
-    def export_model(self, format: str = "json") -> Optional[bytes]:
+    def export_model(self, format: str = "json") -> bytes | None:
         model = {
             "room_id": self.room_id,
             "preset": "wiki",
@@ -216,7 +214,7 @@ class WikiRoom(RoomBase):
         }
         return json.dumps(model, indent=2).encode()
     
-    def wiki_stats(self) -> Dict:
+    def wiki_stats(self) -> dict:
         """Get wiki statistics."""
         total_accesses = sum(e.access_count for e in self._wiki.values())
         avg_helpfulness = (sum(e.helpfulness for e in self._wiki.values()) / 
@@ -232,7 +230,8 @@ class WikiRoom(RoomBase):
 
 
 if __name__ == "__main__":
-    import tempfile, os
+    import os
+    import tempfile
     tmpdir = tempfile.mkdtemp()
     
     # Create a slideshow wiki room

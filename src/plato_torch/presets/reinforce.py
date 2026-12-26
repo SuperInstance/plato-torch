@@ -18,6 +18,7 @@ Usage:
     room.train()
     action = room.act("hole=[7♣,2♦] pot=200 pos=UTG")
 """
+from __future__ import annotations
 
 import hashlib
 import json
@@ -25,12 +26,10 @@ import math
 import random
 import time
 from collections import defaultdict
-from pathlib import Path
-from typing import Any, Dict, List, Optional
 
 try:
     import torch
-    import torch.nn as nn
+    from torch import nn
     HAS_TORCH = True
 except ImportError:
     torch = None
@@ -89,8 +88,8 @@ class ReinforceRoom(RoomBase):
         self.state_dim = state_dim
 
         # Episode buffer
-        self._episodes: List[List[Dict]] = []
-        self._current_episode: List[Dict] = []
+        self._episodes: list[list[dict]] = []
+        self._current_episode: list[dict] = []
 
         # Tabular mode
         self._q_table = defaultdict(lambda: defaultdict(float))
@@ -102,7 +101,7 @@ class ReinforceRoom(RoomBase):
         self._policy_net = None
         self._value_net = None
         self._optimizer = None
-        self._action_vocab: Dict[str, int] = {}
+        self._action_vocab: dict[str, int] = {}
 
         # Stats
         self._rl_total_episodes = 0
@@ -135,7 +134,7 @@ class ReinforceRoom(RoomBase):
         if done:
             self.end_episode()
 
-    def end_episode(self) -> Dict:
+    def end_episode(self) -> dict:
         if not self._current_episode:
             return {"status": "empty"}
         returns = self._compute_returns(self._current_episode)
@@ -245,7 +244,7 @@ class ReinforceRoom(RoomBase):
             "episodes": len(episodes), "transitions": len(all_t),
             "avg_reward": round(avg_reward, 4),
             "states_known": len(self._q_table),
-            "actions_known": len(set(a for acts in self._q_table.values() for a in acts)),
+            "actions_known": len({a for acts in self._q_table.values() for a in acts}),
         }
 
         if HAS_TORCH and len(all_t) >= 64:
@@ -424,8 +423,7 @@ class ReinforceRoom(RoomBase):
         p = self.ensign_dir / f"trained_{ts}.jsonl"
         with open(p, "w") as f:
             for ep in episodes:
-                for t in ep:
-                    f.write(json.dumps(t, default=str) + "\n")
+                f.writelines(json.dumps(t, default=str) + "\n" for t in ep)
 
     def _save_rl_state(self):
         p = self.ensign_dir / "rl_state.json"
@@ -452,7 +450,7 @@ class ReinforceRoom(RoomBase):
                 self._q_table[k] = defaultdict(float, v)
             self._value_table = defaultdict(float, s.get("value_table", {}))
             self._action_vocab = s.get("action_vocab", {})
-        except (json.JSONDecodeError, IOError):
+        except (OSError, json.JSONDecodeError):
             pass
 
     def __repr__(self):

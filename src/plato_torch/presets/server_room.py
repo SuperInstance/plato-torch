@@ -4,9 +4,11 @@ ServerRoom — Live room connected to PLATO Room Server.
 Reads tiles from the local PLATO server (port 8847) and uses them
 as training data. Zero-trust validated tiles only.
 """
-from typing import Any, Dict, List, Optional
+from __future__ import annotations
+
 import json
 import urllib.request
+from typing import Any
 
 PLATO_URL = "http://localhost:8847"
 
@@ -14,7 +16,7 @@ PLATO_URL = "http://localhost:8847"
 class ServerRoom:
     """A room that reads validated tiles from the PLATO room server."""
     
-    def __init__(self, domain: str = None):
+    def __init__(self, domain: str | None = None):
         self.domain = domain
         self.tiles = []
         self._load_tiles()
@@ -37,7 +39,7 @@ class ServerRoom:
         except (urllib.error.URLError, json.JSONDecodeError, OSError):
             self.tiles = []
     
-    def feed(self, data: Dict[str, Any]):
+    def feed(self, data: dict[str, Any]):
         """Submit a new tile to the server."""
         tile = {
             "domain": self.domain or data.get("domain", "general"),
@@ -62,10 +64,10 @@ class ServerRoom:
                 self._load_tiles()  # Refresh
                 return result
             return result
-        except Exception as e:
+        except (urllib.error.URLError, OSError, ValueError) as e:
             return {"status": "error", "reason": str(e)}
     
-    def predict(self, query: Dict[str, Any]) -> Dict[str, Any]:
+    def predict(self, query: dict[str, Any]) -> dict[str, Any]:
         """Search tiles for relevant answers."""
         question = query.get("question", "").lower()
         
@@ -103,7 +105,7 @@ class ServerRoom:
         self._load_tiles()
         return {"tiles_loaded": len(self.tiles)}
     
-    def status(self) -> Dict[str, Any]:
+    def status(self) -> dict[str, Any]:
         return {
             "domain": self.domain,
             "tile_count": len(self.tiles),

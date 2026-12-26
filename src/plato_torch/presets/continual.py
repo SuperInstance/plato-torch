@@ -1,9 +1,11 @@
 """
 Continual Learning preset — learn forever without forgetting.
 """
-import json, hashlib, math
+from __future__ import annotations
+
+import hashlib
+import json
 from collections import defaultdict
-from typing import Dict, List, Optional, Any
 
 try:
     from room_base import RoomBase
@@ -26,7 +28,7 @@ class ContinualRoom(RoomBase):
     def set_task(self, task: str):
         self._current_task = task
     
-    def feed(self, data=None, **kwargs) -> Dict:
+    def feed(self, data=None, **kwargs) -> dict:
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
         if isinstance(data, dict):
@@ -35,7 +37,7 @@ class ContinualRoom(RoomBase):
             return self.observe(data.get("state",""), data.get("action",""), data.get("outcome",""))
         return {"status": "invalid"}
     
-    def train_step(self, batch=None) -> Dict:
+    def train_step(self, batch=None) -> dict:
         if batch is None:
             return {"status": "ok", "message": "no batch", "preset": "continual"}
         # 1. Compute importance (how much each state matters)
@@ -67,7 +69,7 @@ class ContinualRoom(RoomBase):
         return {"task": self._current_task, "tasks_learned": len(self._knowledge),
                 "memory_size": len(self._memory_buffer)}
     
-    def predict(self, input=None) -> Dict:
+    def predict(self, input=None) -> dict:
         h = hashlib.md5(str(input).encode()).hexdigest()[:8]
         # Search across all tasks
         for task, states in self._knowledge.items():
@@ -84,7 +86,7 @@ class ContinualRoom(RoomBase):
         retained = sum(1 for acts in states.values() if any(a["reward"] > 0 for a in acts))
         return retained / max(len(states), 1)
     
-    def export_model(self, format: str = "json") -> Optional[bytes]:
+    def export_model(self, format: str = "json") -> bytes | None:
         model = {"room_id": self.room_id, "preset": "continual",
                  "tasks": list(self._knowledge.keys()),
                  "importance_scores": {k: round(v, 3) for k, v in list(self._importance.items())[:50]},

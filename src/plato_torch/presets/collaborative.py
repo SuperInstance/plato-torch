@@ -1,5 +1,6 @@
 """CollaborativeRoom — Multi-agent knowledge sharing."""
 import json
+
 try:
     from room_base import RoomBase
 except ImportError:

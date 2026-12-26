@@ -1,9 +1,12 @@
 """
 Imitation Learning preset — clone expert behavior.
 """
-import json, hashlib, random
+from __future__ import annotations
+
+import hashlib
+import json
+import random
 from collections import defaultdict
-from typing import Dict, List, Optional, Any
 
 try:
     from room_base import RoomBase
@@ -19,7 +22,7 @@ class ImitateRoom(RoomBase):
         self._expert_actions = defaultdict(list)  # state_hash → list of (action, reward)
         self._clone_accuracy = defaultdict(float)
     
-    def feed(self, data=None, **kwargs) -> Dict:
+    def feed(self, data=None, **kwargs) -> dict:
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
         if isinstance(data, dict):
@@ -28,7 +31,7 @@ class ImitateRoom(RoomBase):
                               data.get("outcome",""), agent_id=expert)
         return {"status": "invalid"}
     
-    def watch_expert(self, expert_id: str, episodes: int = 100) -> Dict:
+    def watch_expert(self, expert_id: str, episodes: int = 100) -> dict:
         """Shortcut: simulate watching an expert for N episodes."""
         for i in range(episodes):
             state = f"expert-demo-{i}"
@@ -36,7 +39,7 @@ class ImitateRoom(RoomBase):
             self.observe(state, action, "success", expert_id)
         return {"watched": episodes, "expert": expert_id}
     
-    def train_step(self, batch=None) -> Dict:
+    def train_step(self, batch=None) -> dict:
         if batch is None:
             return {"status": "ok", "message": "no batch", "preset": "imitate"}
         for tile in batch:
@@ -48,7 +51,7 @@ class ImitateRoom(RoomBase):
         # Build clone model: most common expert action per state
         return {"status": "cloned", "states_learned": len(self._expert_actions)}
     
-    def predict(self, input=None) -> Dict:
+    def predict(self, input=None) -> dict:
         h = hashlib.md5(str(input).encode()).hexdigest()[:8]
         actions = self._expert_actions.get(h, [])
         if not actions:
@@ -66,8 +69,8 @@ class ImitateRoom(RoomBase):
         return {"action": best, "confidence": min(1.0, count/10),
                 "source": "expert_clone", "examples": count}
     
-    def export_model(self, format: str = "json") -> Optional[bytes]:
+    def export_model(self, format: str = "json") -> bytes | None:
         model = {"room_id": self.room_id, "preset": "imitate",
                  "cloned_states": len(self._expert_actions),
-                 "actions": {k: list(set(a for a, _ in v)) for k, v in self._expert_actions.items()}}
+                 "actions": {k: list({a for a, _ in v}) for k, v in self._expert_actions.items()}}
         return json.dumps(model, indent=2).encode()

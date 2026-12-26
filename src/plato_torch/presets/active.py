@@ -1,9 +1,11 @@
 """
 Active Learning preset — model chooses what data to learn from.
 """
-import hashlib, json, random
+from __future__ import annotations
+
+import hashlib
+import json
 from collections import defaultdict
-from typing import Dict, List, Optional, Any
 
 try:
     from room_base import RoomBase
@@ -21,7 +23,7 @@ class ActiveRoom(RoomBase):
         self._label_counts = defaultdict(lambda: defaultdict(int))
         self._queried = set()
     
-    def feed(self, data=None, **kwargs) -> Dict:
+    def feed(self, data=None, **kwargs) -> dict:
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
         if isinstance(data, dict) and "input" in data and "label" in data:
@@ -31,7 +33,7 @@ class ActiveRoom(RoomBase):
             return {"labeled": True, "hash": h}
         return {"status": "need_input_and_label"}
     
-    def train_step(self, batch=None) -> Dict:
+    def train_step(self, batch=None) -> dict:
         if batch is None:
             return {"status": "ok", "message": "no batch", "preset": "active"}
         for tile in batch:
@@ -42,7 +44,7 @@ class ActiveRoom(RoomBase):
                 self._label_counts[h][action] += 1
         return {"status": "trained", "labeled_states": len(self._label_counts)}
     
-    def predict(self, input=None) -> Dict:
+    def predict(self, input=None) -> dict:
         h = self._hash(str(input))
         counts = self._label_counts.get(h, {})
         total = sum(counts.values())
@@ -52,7 +54,7 @@ class ActiveRoom(RoomBase):
         confidence = counts[best] / total
         return {"label": best, "uncertainty": 1 - confidence, "confidence": round(confidence, 3)}
     
-    def query_uncertain(self, candidates: List[str] = None, top_k: int = None) -> List[str]:
+    def query_uncertain(self, candidates: list[str] | None = None, top_k: int | None = None) -> list[str]:
         """Return the most uncertain inputs that need labeling."""
         if top_k is None: top_k = self.query_size
         if candidates:
@@ -61,7 +63,7 @@ class ActiveRoom(RoomBase):
             return [c for c, _ in scored[:top_k]]
         return []
     
-    def export_model(self, format: str = "json") -> Optional[bytes]:
+    def export_model(self, format: str = "json") -> bytes | None:
         model = {"room_id": self.room_id, "preset": "active",
                  "labels": {k: dict(v) for k, v in self._label_counts.items()},
                  "queried": len(self._queried), "budget": self.budget}
