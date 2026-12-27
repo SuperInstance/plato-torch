@@ -9,7 +9,7 @@
 
 Every AI training method becomes a PLATO room type. An agent walks in, the room has the training infrastructure ready — data pipelines, loss functions, optimizers, evaluation metrics. Grab and go. No setup, no configuration, no infrastructure. The room IS the training environment.
 
-## The 20 Training Rooms
+## The 25 Training Rooms
 
 ---
 
@@ -353,6 +353,81 @@ room.collaborative_round()
 
 ---
 
+### Room 21: QLORA (Quantized LoRA)
+4-bit quantized base knowledge + LoRA delta adapters. Same tile
+interface as the other lifecycle rooms; predict blends quantized base
+frequencies with adapter deltas.
+
+```python
+room = PRESET_MAP["qlora"]("edge-adapter")
+room.feed({"state": "harbor-entrance", "action": "slow-ahead",
+           "outcome": "won", "reward": 1.0})
+```
+
+### Room 22: WIKI (Compiled Knowledge)
+Big model compiles, cheap models consume. The room is a wiki of
+compiled knowledge (schemas, plans, how-tos) plus a stuck-report loop:
+workers that get stuck file `{task, tried}` reports, and the wiki grows
+exactly where it is needed. Four payload kinds: wiki entry
+`{topic, content}`, task schema `{task_type, instructions}`, stuck
+report `{task, tried}`, or a plain interaction tile.
+
+```python
+room = PRESET_MAP["wiki"]("ship-computer")
+room.feed({"topic": "harbor-entry",
+           "content": "Enter slow ahead on a flooding tide.",
+           "compiled_by": "big-model"})
+room.predict("harbor-entry")  # {wiki_answer, task_schema, has_knowledge}
+```
+**Fleet use:** one expensive thinker amortized across many cheap doers.
+
+### Room 23: DEADBAND (Negative-Space Navigation)
+*"I know where they are NOT. And I have myself a path of safe."* The
+room maps safe channels between hazards; negative-space tiles (where
+the rocks ARE) carry 10x weight. Feed safe paths
+`{points: [[x, y], ...]}` and rock positions
+`{domain: "negative_space", position: [x, y], reason: str}`; predict
+returns distance to safe water, distance to rocks, and whether you are
+in the channel.
+
+```python
+room = PRESET_MAP["deadband"]("channel")
+room.feed({"points": [[0.0, 0.0], [1.0, 0.5], [2.0, 0.4]],
+           "source": "survey-2026"})
+room.predict({"position": [1.0, 0.4]})  # {in_channel: True, ...}
+```
+**Fleet use:** any agent moving through hazard-defined space.
+
+### Room 24: FRACTAL (Recursive Generative Rule)
+*"Find existing structure. Inhabit it. Leave it better than you found
+it. The structure remembers."* One rule at tile, room, fleet, city,
+and civilization scale. Feed structures `{content, scale, quality}`;
+train improves everything inhabited; predict measures resonance depth.
+
+```python
+room = PRESET_MAP["fractal"]("doctrine")
+room.feed({"content": "harbor channel marker layout", "scale": "room"})
+room.train_step()
+```
+**Fleet use:** patterns that must hold recursively across system levels.
+
+### Room 25: REFRACTION (Orthogonal Intersection)
+Not similarity — refraction. Concepts from different domains bend
+through a prism agent into spectra neither could produce alone. Feed
+concepts `{domain, tags, quality}`; train refracts every pair and
+keeps the orthogonal ones; predict finds the strongest refraction
+against a query concept.
+
+```python
+room = PRESET_MAP["refraction"]("prism")
+room.feed({"domain": "navigation", "tags": ["channels", "tides"]})
+room.feed({"domain": "music", "tags": ["rhythm", "harmony"]})
+room.train_step()
+```
+**Fleet use:** cross-domain synergy finding.
+
+---
+
 ## The Training Room Registry
 
 ```
@@ -376,7 +451,12 @@ plato-torch/rooms/
 ├── fewshot.py           # Room 17
 ├── neurosymbolic.py     # Room 18
 ├── adversarial.py       # Room 19
-└── collaborative.py     # Room 20
+├── collaborative.py     # Room 20
+├── qlora.py             # Room 21
+├── wiki.py              # Room 22
+├── deadband.py          # Room 23
+├── fractal.py           # Room 24
+└── refraction.py        # Room 25
 ```
 
 ## The Grab-and-Go API
@@ -396,6 +476,35 @@ class TrainingRoom:
 ```
 
 Same interface, different training paradigm underneath. Walk in, feed data, train, use. The room handles the complexity.
+
+## Composition, Schemas, CLI, Telemetry (0.6.0)
+
+Rooms compose with `|` (`RoomPipeline`, tile handoff between stages,
+optional per-boundary transforms, per-stage sentiment aggregation,
+JSON export/import of the full sequence). Every room answers
+`schema()` and `example_payload()` from the runtime registry in
+`schemas.py`, and `feed(data, strict=True)` validates payloads against
+that contract with descriptive errors. The shell interface is
+`python -m plato_torch list|schema <preset>|demo <preset>`. Every feed
+records a 6D sentiment snapshot: `room.sentiment_history(limit)`,
+`room.on_event` for live streaming, `context_for_jepa()` for JEPA
+consumers.
+
+Benchmark (`benchmarks/sentiment_vs_epsilon.py`, 5-arm bandit, means
+reverse at step 600/1200, 30 paired seeds):
+
+| Agent | Cumulative | Pre-shift | Post-shift | Regret | Recovered | Median recovery |
+|-------|-----------:|----------:|-----------:|-------:|----------:|----------------:|
+| epsilon-greedy (ε=0.1) | 642.1 ± 66.3 | 502.5 | 139.6 | 437.9 | 9/30 | 470 steps |
+| sentiment-biased | **686.1 ± 20.7** | 398.0 | **288.1** | **393.9** | **28/30** | **166.5 steps** |
+
+Honest read: sentiment-biased exploration *loses* the steady state
+(398 vs 502 pre-shift — weighted sampling explores more than ε=0.1) and
+*wins* the regime change decisively (288 vs 140 post-shift; epsilon
+keeps exploiting the dead arm, sentiment's frustration signal breaks it
+loose). Net: +44 cumulative reward, one-third the variance. If your
+environment never changes, use epsilon. If it does — rooms, fleets,
+seasons — sentiment pays for itself.
 
 ## Dependency Management
 
@@ -440,4 +549,4 @@ Training methods are not abstract concepts to be studied. They are TOOLS to be g
 
 A greenhorn walks into a poker room. The room has been running EVOLVE for weeks — genetic algorithms found the best tile configurations. It ran CURRICULUM — easy hands first, hard hands later. It ran DISTILL — compressed its wisdom into a tiny GGUF file. The greenhorn loads that file and instantly plays like someone who's been aboard for months.
 
-That's the PLATO training library. **Twenty ways to learn, one way to grab.**
+That's the PLATO training library. **Twenty-five ways to learn, one way to grab.**

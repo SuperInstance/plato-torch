@@ -13,13 +13,21 @@ from __future__ import annotations
 
 from typing import Any
 
+try:
+    from ..contract import RoomContractMixin
+except ImportError:  # source layout: top-level module
+    from contract import RoomContractMixin  # type: ignore[no-redef]
 
-class FractalRoom:
+
+class FractalRoom(RoomContractMixin):
     """Apply one generative rule recursively at every scale."""
+
+    preset_name = "fractal"  # schema registry key (plato_torch.schemas)
 
     def __init__(self, room_id: str = "fractal", rule: str = "inhabit_improve_remember",
                  max_depth: int = 5, **kwargs):
         self.room_id = room_id
+        self.preset = "fractal"
         self.rule = rule
         self.max_depth = max_depth
         self.structures: list[dict] = []
@@ -27,7 +35,9 @@ class FractalRoom:
         self.state = {"total_feeds": 0, "depth_reached": 0,
                       "structures_inhabited": 0, "improvements_made": 0}
 
-    def feed(self, data: Any = None, **kwargs) -> dict:
+    def feed(self, data: Any = None, strict: bool = False, **kwargs) -> dict:
+        if strict:
+            self.validate_payload(data)
         if data is None:
             return {"status": "looking", "structures": len(self.structures)}
         structure = self._parse_structure(data)

@@ -15,6 +15,8 @@ except ImportError:
 
 class NeurosymbolicRoom(RoomBase):
     """Hybrid: neural pattern recognition + hard symbolic rules."""
+
+    preset_name = "neurosymbolic"  # schema registry key (plato_torch.schemas)
     
     def __init__(self, room_id: str = "neurosymbolic", **kwargs):
         super().__init__(room_id, preset="neurosymbolic", **kwargs)
@@ -27,7 +29,9 @@ class NeurosymbolicRoom(RoomBase):
         """Add a symbolic rule (e.g. 'IF x > 0.7 THEN raise')."""
         self.rules.append(rule)
     
-    def feed(self, data=None, **kwargs) -> dict:
+    def feed(self, data=None, strict: bool = False, **kwargs) -> dict:
+        if strict:
+            self.validate_payload(data)
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
         if isinstance(data, dict):

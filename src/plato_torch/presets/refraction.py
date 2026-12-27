@@ -14,18 +14,28 @@ from __future__ import annotations
 import hashlib
 from typing import Any
 
+try:
+    from ..contract import RoomContractMixin
+except ImportError:  # source layout: top-level module
+    from contract import RoomContractMixin  # type: ignore[no-redef]
 
-class RefractionRoom:
+
+class RefractionRoom(RoomContractMixin):
     """Find refractions — orthogonal intersections that create new ideas."""
+
+    preset_name = "refraction"  # schema registry key (plato_torch.schemas)
 
     def __init__(self, room_id: str = "refraction", prism_count: int = 3, **kwargs):
         self.room_id = room_id
+        self.preset = "refraction"
         self.prism_count = prism_count
         self.concepts: list[dict] = []
         self.refractions: list[dict] = []
         self.state = {"total_feeds": 0, "total_refractions": 0, "avg_novelty": 0.0}
 
-    def feed(self, data: Any = None, **kwargs) -> dict:
+    def feed(self, data: Any = None, strict: bool = False, **kwargs) -> dict:
+        if strict:
+            self.validate_payload(data)
         if data is None:
             return {"concepts": len(self.concepts)}
         concept = self._parse_concept(data)
@@ -88,6 +98,7 @@ class RefractionRoom:
 
     def _parse_concept(self, data: Any) -> dict | None:
         if isinstance(data, dict):
+            data = dict(data)  # never mutate the caller's payload
             data["id"] = data.get("id", hashlib.md5(str(data).encode()).hexdigest()[:8])
             data.setdefault("domain", "general")
             data.setdefault("quality", 0.5)

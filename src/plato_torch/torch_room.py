@@ -103,7 +103,8 @@ class TorchRoom(RoomBase):
         # Merge preset default params
         self._preset_params: dict[str, Any] = {}
         if self._preset_config:
-            self._preset_params = dict(self._preset_config.default_params)
+            self._preset_params = dict(
+                getattr(self._preset_config, "default_params", {}) or {})
 
         # Paths
         self.ensign_dir = Path(ensign_dir) / room_id
@@ -132,16 +133,23 @@ class TorchRoom(RoomBase):
 
     # ── Preset interface ───────────────────────────────────
 
-    def feed(self, data: Any = None, **kwargs) -> Any:
+    def feed(self, data: Any = None, strict: bool = False,
+             **kwargs: Any) -> Any:
         """Feed data into the room. Dispatches by preset data_flow.
 
         Default (no preset / batch): wraps kwargs as an observe() call.
         Override in subclasses for stream/episode/generation flows.
         """
-        if self._preset_config and self._preset_config.data_flow == "episode":
+        if strict:
+            self.validate_payload(data)
+        if (self._preset_config
+                and getattr(self._preset_config, "data_flow", None)
+                == "episode"):
             # Episode flow: expect trajectory data
             return self._feed_episode(data, **kwargs)
-        elif self._preset_config and self._preset_config.data_flow == "stream":
+        elif (self._preset_config
+                and getattr(self._preset_config, "data_flow", None)
+                == "stream"):
             # Stream flow: single item
             if data is not None:
                 kwargs.setdefault("state", str(data))

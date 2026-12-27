@@ -10,11 +10,13 @@ conditions under which agents learn.
 """
 from __future__ import annotations
 
+import hashlib
 import importlib.util
+import random
 import time
 from collections import deque
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Callable
 
 
 class RoomSentiment:
@@ -33,8 +35,15 @@ class RoomSentiment:
     - confidence: how sure is the room about its suggestions? (0-1)
     """
     
-    def __init__(self, window_size: int = 100):
+    def __init__(self, window_size: int = 100,
+                 on_event: Callable[[dict[str, Any]], None] | None = None,
+                 history_size: int = 1000):
         self.window_size = window_size
+        #: Optional live callback: fired with a sentiment event dict on
+        #: every observation (dashboard / context_for_jepa streaming).
+        self.on_event = on_event
+        self._history: deque = deque(maxlen=history_size)
+        self._step = 0
         self.signals = deque(maxlen=window_size)
         self.start_time = time.time()
         
@@ -56,7 +65,7 @@ class RoomSentiment:
         }
     
     def observe(self, reward: float, state_hash: str, agent_id: str,
-                action: str, is_novel: bool = False):
+                action: str, is_novel: bool = False) -> None:
         """Feed an interaction signal into the sentiment tracker."""
         now = time.time()
         
@@ -85,8 +94,28 @@ class RoomSentiment:
         
         # Recompute sentiment
         self._compute()
+
+        # Telemetry: snapshot history + live event callback. Callback
+        # errors are swallowed — a broken dashboard must not break the
+        # room that is trying to learn.
+        self._step += 1
+        snapshot = {
+            "step": self._step,
+            "timestamp": datetime.now(timezone.utc).isoformat()
+            .replace("+00:00", "Z"),
+            **self._sentiment,
+            "label": self.read_compound(),
+        }
+        self._history.append(snapshot)
+        if self.on_event is not None:
+            try:
+                self.on_event({"event": "sentiment", **snapshot,
+                               "agent_id": agent_id, "action": action,
+                               "reward": reward, "is_novel": is_novel})
+            except Exception:  # noqa: BLE001, S110 — see above
+                pass
     
-    def _compute(self):
+    def _compute(self) -> None:
         """Recompute sentiment from rolling signals."""
         # Energy: interaction rate
         if self._interaction_rate:
@@ -143,6 +172,27 @@ class RoomSentiment:
         """Read the current room sentiment vector."""
         return dict(self._sentiment)
     
+    def sentiment_history(self, limit: int | None = None
+                          ) -> list[dict[str, Any]]:
+        """Timestamped/step-indexed 6D sentiment snapshots, oldest
+        first. ``limit`` keeps only the most recent N snapshots.
+        Dimensions: energy/frustration/discovery/tension/confidence/
+        overall in [0, 1], flow in [-1, 1]."""
+        history = list(self._history)
+        return history[-limit:] if limit is not None else history
+
+    def context_for_jepa(self, room_id: str = "") -> dict[str, Any]:
+        """Sentiment context formatted for a JEPA consumer: the 6D
+        vector, compound label, and what to predict next."""
+        return {
+            "room_id": room_id,
+            "sentiment": self.read(),
+            "sentiment_label": self.read_compound(),
+            "step": self._step,
+            "prediction_targets": ["next_reward", "optimal_action",
+                                   "tension_trajectory"],
+        }
+
     def read_compound(self) -> str:
         """Read sentiment as a compound label for context injection."""
         s = self._sentiment
@@ -185,8 +235,6 @@ class BiasedRandomness:
         If the room is in discovery mode, bias toward novel options.
         If the room is flowing, maintain current trajectory.
         """
-        import random
-        
         s = self.sentiment.read()
         
         if weights is None:
@@ -226,8 +274,6 @@ class BiasedRandomness:
         Positive overall sentiment → bias toward higher values
         Negative/frustrated → bias toward lower (safer) values
         """
-        import random
-        
         s = self.sentiment.read()
         raw = random.random()
         
@@ -254,7 +300,6 @@ class BiasedRandomness:
         adjusted *= (1.0 + s["discovery"] * 0.5)  # discovering → more triggers
         adjusted *= (1.0 - s["frustration"] * 0.3) # frustrated → fewer triggers
         
-        import random
         return random.random() < adjusted
 
 
@@ -277,7 +322,8 @@ class IncrementalTrainer:
         self._step_count = 0
         self._gradient_buffer = []
     
-    def maybe_step(self, state_hash: str, reward: float, action: str):
+    def maybe_step(self, state_hash: str, reward: float,
+                   action: str) -> None:
         """Take an incremental training step if enough data accumulated.
         
         This runs on CPU — slow but free. Over thousands of interactions,
@@ -289,7 +335,7 @@ class IncrementalTrainer:
         if self._step_count % self.step_interval == 0:
             self._take_step()
     
-    def _take_step(self):
+    def _take_step(self) -> None:
         """Perform one tiny gradient update from buffered data."""
         if not self._gradient_buffer:
             return
@@ -306,12 +352,12 @@ class IncrementalTrainer:
         else:
             self._statistical_step(batch, avg_reward)
     
-    def _statistical_step(self, batch, avg_reward):
+    def _statistical_step(self, batch: list, avg_reward: float) -> None:
         """Statistical fallback when no PyTorch."""
         # Update running averages — this IS training, just statistical
         # TorchRoom's main model handles this
     
-    def _pytorch_step(self, batch, avg_reward):
+    def _pytorch_step(self, batch: list, avg_reward: float) -> None:
         """Real PyTorch gradient step on CPU."""
         # Neural weight update from batch
         # Will be wired to InstinctNet/PolicyNet when room has models
@@ -337,12 +383,11 @@ class LiveTileStream:
         self._state_cache = {}
     
     def push(self, state: str, action: str, outcome: str,
-             reward: float, agent_id: str = "unknown"):
+             reward: float, agent_id: str = "unknown") -> dict:
         """Push a live interaction into the stream.
         
         This happens DURING game play. Not after. During.
         """
-        import hashlib
         state_hash = hashlib.md5(state.encode()).hexdigest()[:8]
         
         # Check novelty
@@ -377,7 +422,7 @@ class LiveTileStream:
         
         return tile
     
-    def _flush(self):
+    def _flush(self) -> int | None:
         """Write accumulated tiles to buffer."""
         if not self._tile_queue:
             return

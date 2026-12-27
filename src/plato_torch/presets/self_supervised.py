@@ -14,6 +14,8 @@ except ImportError:
 class SelfSupervisedRoom(RoomBase):
     """Learns representations by masking input dimensions and predicting them."""
 
+    preset_name = "self_supervised"  # schema registry key (plato_torch.schemas)
+
     def __init__(self, room_id: str = "self_supervised", mask_ratio: float = 0.3, lr: float = 0.01, **kwargs):
         super().__init__(room_id=room_id)
         self.mask_ratio = mask_ratio
@@ -24,8 +26,10 @@ class SelfSupervisedRoom(RoomBase):
 
     # -- public API -----------------------------------------------------------
 
-    def feed(self, data=None) -> list[dict]:
+    def feed(self, data=None, strict: bool = False) -> list[dict]:
         """Accept full states, auto-create masked versions, buffer for training."""
+        if strict:
+            self.validate_payload(data)
         if data is None:
             data = [{"x": 1.0, "y": 2.0, "z": 3.0}]
         if isinstance(data, dict):
@@ -55,31 +59,31 @@ class SelfSupervisedRoom(RoomBase):
             full = sample["full"]
             full = {k: float(v) if isinstance(v, (int,float)) else 0.0 for k,v in full.items()}
             # update per-dim statistics
-        for k, v in full.items():
-            try: v = float(v)
-            except (TypeError, ValueError): v = 0.0
-            if k not in self.repr_map:
-                self.repr_map[k] = {"mean": v, "m2": 0.0, "n": 1, "co": {}}
-            entry = self.repr_map[k]
-            entry["n"] += 1
-            try:
-                delta = float(v) - float(entry["mean"])
-            except (TypeError, ValueError):
-                delta = 0.0
-            entry["mean"] += delta / entry["n"]
-            entry["m2"] += delta * (v - entry["mean"])
-            entry["std"] = math.sqrt(entry["m2"] / max(1, entry["n"] - 1)) if entry["n"] > 1 else 1.0
-            for k2, v2 in full.items():
-                if k2 != k:
-                    co = entry["co"].setdefault(k2, {"mean_xy": 0.0, "n": 0})
-                    co["n"] += 1
-                    co["mean_xy"] += (v * v2 - co["mean_xy"]) / co["n"]
-            # pseudo-loss: squared error of mean-prediction for masked dims
-            for mk in sample["masked"]:
-                pred = self.repr_map.get(mk, {}).get("mean", 0.0)
-                try: total_loss += (float(sample["full"][mk]) - pred) ** 2
-                except (TypeError, ValueError): total_loss += 0.0
-                n += 1
+            for k, v in full.items():
+                try: v = float(v)
+                except (TypeError, ValueError): v = 0.0
+                if k not in self.repr_map:
+                    self.repr_map[k] = {"mean": v, "m2": 0.0, "n": 1, "co": {}}
+                entry = self.repr_map[k]
+                entry["n"] += 1
+                try:
+                    delta = float(v) - float(entry["mean"])
+                except (TypeError, ValueError):
+                    delta = 0.0
+                entry["mean"] += delta / entry["n"]
+                entry["m2"] += delta * (v - entry["mean"])
+                entry["std"] = math.sqrt(entry["m2"] / max(1, entry["n"] - 1)) if entry["n"] > 1 else 1.0
+                for k2, v2 in full.items():
+                    if k2 != k:
+                        co = entry["co"].setdefault(k2, {"mean_xy": 0.0, "n": 0})
+                        co["n"] += 1
+                        co["mean_xy"] += (v * v2 - co["mean_xy"]) / co["n"]
+                # pseudo-loss: squared error of mean-prediction for masked dims
+                for mk in sample["masked"]:
+                    pred = self.repr_map.get(mk, {}).get("mean", 0.0)
+                    try: total_loss += (float(sample["full"][mk]) - pred) ** 2
+                    except (TypeError, ValueError): total_loss += 0.0
+                    n += 1
 
         self._buffer.clear()
         return {"status": "trained", "samples": n, "avg_loss": total_loss / max(1, n)}

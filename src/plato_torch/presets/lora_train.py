@@ -15,6 +15,8 @@ except ImportError:
 class LoRARoom(RoomBase):
     """Simulates LoRA-style adapter training over a base knowledge table."""
 
+    preset_name = "lora"  # schema registry key (plato_torch.schemas)
+
     def __init__(self, room_id: str = "lora", rank: int = 8, alpha: float = 1.0, **kwargs):
         super().__init__(room_id=room_id)
         self.rank = rank
@@ -26,7 +28,13 @@ class LoRARoom(RoomBase):
 
     # ── data ingestion ────────────────────────────────────────────────
 
-    def feed(self, data=None, instruction: str | None = None, response: str | None = None):
+    def feed(self, data=None, instruction: str | None = None,
+             response: str | None = None,
+             strict: bool = False) -> None:
+        if strict:
+            self.validate_payload(
+                data if isinstance(data, dict) else
+                {"instruction": instruction, "response": response})
         if data is not None and instruction is None:
             if isinstance(data, dict):
                 instruction = data.get('instruction', data.get('input', 'test'))

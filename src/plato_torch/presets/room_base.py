@@ -15,8 +15,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+try:
+    from ..contract import RoomContractMixin
+except ImportError:  # source layout: top-level module
+    from contract import RoomContractMixin  # type: ignore[no-redef]
 
-class RoomBase(ABC):
+
+class RoomBase(RoomContractMixin, ABC):
     """Abstract base for self-training PLATO rooms.
     
     Subclasses override:
@@ -32,7 +37,10 @@ class RoomBase(ABC):
                  buffer_dir: str = "tile_buffers",
                  **kwargs):
         self.room_id = room_id
-        self.preset = preset
+        # Presets that don't pass preset= get their class name,
+        # so tiles/schema agree on which room this is.
+        self.preset = (type(self).preset_name
+                       if preset == "general" else preset)
         self.train_threshold = train_threshold
         
         self.ensign_dir = Path(ensign_dir) / room_id
@@ -54,7 +62,8 @@ class RoomBase(ABC):
     # ── Abstract interface (every preset must implement) ──
     
     @abstractmethod
-    def feed(self, data=None, **kwargs) -> dict:
+    def feed(self, data: Any = None, strict: bool = False,
+             **kwargs: Any) -> dict:
         """Feed data into the room. Format depends on preset."""
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
@@ -97,10 +106,12 @@ class RoomBase(ABC):
         
         self._write_tile(tile)
         self._episodes_seen += 1
+        self._observe_sentiment(reward, tile["state_hash"],
+                                agent_id, action)
         self.maybe_train()
         return tile
     
-    def maybe_train(self):
+    def maybe_train(self) -> None:
         """Auto-train when threshold hit."""
         if self._count_tiles() >= self.train_threshold and self._should_train():
             self.train()
@@ -142,22 +153,11 @@ class RoomBase(ABC):
             "last_trained": self._last_train_time,
         }
     
-    @property
-    def sentiment(self):
-        """Lazy-load sentiment tracker."""
-        if self._sentiment is None:
-            try:
-                from ..room_sentiment import BiasedRandomness, RoomSentiment
-            except ImportError:
-                # Source layout (src/ on sys.path) — top-level module.
-                from room_sentiment import BiasedRandomness, RoomSentiment
-            self._sentiment = RoomSentiment()
-            self._biased_random = BiasedRandomness(self._sentiment)
-        return self._sentiment
-    
+
     # ── Helpers ──
     
-    def _infer_reward(self, state, action, outcome) -> float:
+    def _infer_reward(self, state: str, action: str,
+                      outcome: str) -> float:
         o = outcome.lower()
         for w in ["won", "success", "good", "pass", "approved", "saved", "correct"]:
             if w in o: return 1.0
@@ -169,7 +169,7 @@ class RoomBase(ABC):
         if self._last_train_time is None: return True
         return (time.time() - self._last_train_time) > 300
     
-    def _write_tile(self, tile: dict):
+    def _write_tile(self, tile: dict) -> None:
         ts = int(time.time() * 1000)
         path = self.buffer_dir / f"tile_{ts}_{random.randint(0,9999):04d}.json"
         with open(path, "w") as f:
@@ -197,7 +197,7 @@ class RoomBase(ABC):
     def _state_file(self) -> Path:
         return self.buffer_dir / "_room_state.json"
     
-    def _save_state(self):
+    def _save_state(self) -> None:
         with open(self._state_file(), "w") as f:
             json.dump({
                 "episodes_seen": self._episodes_seen,
@@ -205,7 +205,7 @@ class RoomBase(ABC):
                 "last_train_time": self._last_train_time,
             }, f)
     
-    def _load_state(self):
+    def _load_state(self) -> None:
         sf = self._state_file()
         if sf.exists():
             with open(sf) as f:

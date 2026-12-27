@@ -17,14 +17,22 @@ from __future__ import annotations
 import math
 from typing import Any
 
+try:
+    from ..contract import RoomContractMixin
+except ImportError:  # source layout: top-level module
+    from contract import RoomContractMixin  # type: ignore[no-redef]
 
-class DeadbandRoom:
+
+class DeadbandRoom(RoomContractMixin):
     """Navigate by the deadband — the channel between the rocks."""
+
+    preset_name = "deadband"  # schema registry key (plato_torch.schemas)
 
     def __init__(self, room_id: str = "deadband", channel_radius: float = 0.3,
                  decay_rate: float = 0.05, negative_space_weight: float = 10.0,
                  **kwargs):
         self.room_id = room_id
+        self.preset = "deadband"
         self.channel_radius = channel_radius
         self.decay_rate = decay_rate
         self.negative_space_weight = negative_space_weight
@@ -39,8 +47,10 @@ class DeadbandRoom:
             "avg_safety": 0.0,
         }
 
-    def feed(self, data: Any = None, **kwargs) -> dict:
+    def feed(self, data: Any = None, strict: bool = False, **kwargs) -> dict:
         """Record a safe path OR a negative space (where rocks are)."""
+        if strict:
+            self.validate_payload(data)
         if data is None:
             return {"status": "fed_nothing", "channels": len(self.safe_paths),
                     "negative_spaces": len(self.negative_spaces)}

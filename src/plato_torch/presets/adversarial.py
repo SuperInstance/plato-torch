@@ -12,6 +12,8 @@ except ImportError:
 class AdversarialRoom(RoomBase):
     """Tracks attack/defense rounds, computes success rates, surfaces weak inputs."""
 
+    preset_name = "adversarial"  # schema registry key (plato_torch.schemas)
+
     def __init__(self, room_id: str = "adversarial", **kwargs):
         super().__init__(room_id, **kwargs)
         self.rounds: list[dict] = []
@@ -19,8 +21,10 @@ class AdversarialRoom(RoomBase):
 
     # -- public API --
 
-    def feed(self, data=None) -> None:
+    def feed(self, data=None, strict: bool = False) -> None:
         """Accept {attack_input, defense_response}."""
+        if strict:
+            self.validate_payload(data)
         if data is None: data = {}
         if isinstance(data, str): data = {"attack_input": data, "defense_response": data}
         data.setdefault("attack_input", "test")
