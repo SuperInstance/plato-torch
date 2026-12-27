@@ -113,6 +113,8 @@ class EvolveRoom(RoomBase):
     Supports elitism, tournament selection, diversity injection.
     """
 
+    preset_name = "evolve"  # schema registry key (plato_torch.schemas)
+
     def __init__(self, room_id="evolve", population_size=50,
                  mutation_rate=0.1, mutation_magnitude=0.3,
                  crossover_rate=0.7, elite_fraction=0.1,
@@ -243,7 +245,9 @@ class EvolveRoom(RoomBase):
 
     # ── RoomBase interface ──
 
-    def feed(self, data=None, **kwargs):
+    def feed(self, data=None, strict: bool = False, **kwargs) -> dict:
+        if strict:
+            self.validate_payload(data)
         if isinstance(data, dict):
             if "genome_id" in data:
                 for g in self.population:
@@ -256,19 +260,19 @@ class EvolveRoom(RoomBase):
                                data.get("outcome",""), reward=data.get("reward"))
         return {"status": "invalid_data"}
 
-    def train_step(self, batch=None):
+    def train_step(self, batch=None) -> dict:
         if batch is None:
             return {"status": "ok", "message": "no batch", "preset": "evolve"}
         self._assign_fitness_from_tiles(batch)
         return self.evolve(generations=1)
 
-    def predict(self, input=None):
+    def predict(self, input=None) -> dict:
         best = self.best_genome()
         if not best: return {"best_genes": {}, "fitness": 0}
         return {"best_genes": best.genes, "fitness": round(best.fitness, 4),
                 "generation": self.generation, "genome_id": best.id}
 
-    def export_model(self, format="json"):
+    def export_model(self, format: str = "json") -> bytes:
         model = {
             "room_id": self.room_id, "preset": "evolve",
             "generation": self.generation, "gene_keys": self._gene_keys,

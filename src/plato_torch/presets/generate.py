@@ -14,6 +14,8 @@ except ImportError:
 class GenerateRoom(RoomBase):
     """Learns the distribution of room states and generates realistic synthetic ones."""
 
+    preset_name = "generate"  # schema registry key (plato_torch.schemas)
+
     def __init__(self, room_id: str = "generate", n: int = 2, **kwargs):
         super().__init__(room_id, **kwargs)
         self.n = n
@@ -21,8 +23,24 @@ class GenerateRoom(RoomBase):
         self._ngram_counts: dict[str, Counter] = defaultdict(Counter)
         self._trained = False
 
-    def feed(self, *states: str) -> None:
-        """Accept real states (strings) for learning."""
+    def feed(self, *states: str, strict: bool = False,
+             **kwargs) -> None:
+        """Accept real states (strings) for learning.
+
+        Accepts feed("state one", "state two"), feed(["state one"]), or
+        the schema payload feed({"states": ["state one", ...]}).
+        """
+        payload = kwargs.get("data", states[0] if states else None)
+        if isinstance(payload, dict):
+            if strict:
+                self.validate_payload(payload)
+            states = tuple(payload.get("states", []))
+        elif isinstance(payload, (list, tuple)):
+            if strict:
+                self.validate_payload({"states": list(payload)})
+            states = tuple(payload)
+        elif strict:
+            self.validate_payload({"states": list(states)})
         for s in states:
             if isinstance(s, str) and s:
                 self._buffer.append(s)

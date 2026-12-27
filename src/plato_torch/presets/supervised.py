@@ -1,5 +1,7 @@
 """SupervisedRoom — statistical supervised learning from labeled pairs."""
 
+from __future__ import annotations
+
 import hashlib
 import json
 from collections import Counter
@@ -13,6 +15,8 @@ except ImportError:
 class SupervisedRoom(RoomBase):
     """Learns input→label mappings via frequency counting."""
 
+    preset_name = "supervised"  # schema registry key (plato_torch.schemas)
+
     def __init__(self, room_id: str = "supervised", **kwargs):
         super().__init__(room_id, **kwargs)
         self._buffer: list[dict] = []
@@ -24,8 +28,10 @@ class SupervisedRoom(RoomBase):
         raw = json.dumps(value, sort_keys=True, default=str)
         return hashlib.sha256(raw.encode()).hexdigest()[:16]
 
-    def feed(self, data=None) -> None:
+    def feed(self, data=None, strict: bool = False) -> None:
         """Accept a dict with 'input' and 'label' keys."""
+        if strict:
+            self.validate_payload(data)
         if data is None: data = {}
         if isinstance(data, str): data = {"input": data, "label": data}
         if "input" not in data or "label" not in data:

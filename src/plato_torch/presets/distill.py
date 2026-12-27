@@ -104,6 +104,8 @@ class DistillRoom(RoomBase):
         Student is a tiny neural network trained with KD loss.
     """
 
+    preset_name = "distill"  # schema registry key (plato_torch.schemas)
+
     def __init__(self, room_id: str = "distill",
                  temperature: float = 4.0,
                  alpha: float = 0.7,
@@ -219,7 +221,9 @@ class DistillRoom(RoomBase):
 
     # ── RoomBase interface ─────────────────────────────────
 
-    def feed(self, data=None, **kwargs) -> dict:
+    def feed(self, data=None, strict: bool = False, **kwargs) -> dict:
+        if strict:
+            self.validate_payload(data)
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
         """Feed data. Routes to teacher, student, or interaction based on type."""

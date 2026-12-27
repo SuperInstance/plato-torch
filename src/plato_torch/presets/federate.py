@@ -13,13 +13,17 @@ except ImportError:
 class FederateRoom(RoomBase):
     """Aggregates learning across agents via federated averaging."""
 
+    preset_name = "federate"  # schema registry key (plato_torch.schemas)
+
     def __init__(self, room_id: str = "federate", **kwargs):
         super().__init__(room_id, preset="federate", **kwargs)
         self._agent_models = {}        # agent_id → {state_hash → {action → score}}
-        self._consensus = defaultdict(lambda: defaultdict(float))  # merged model
+        self._consensus: dict[str, float] = defaultdict(float)  # merged model
         self.round_num = 0
 
-    def feed(self, data=None, **kwargs) -> dict:
+    def feed(self, data=None, strict: bool = False, **kwargs) -> dict:
+        if strict:
+            self.validate_payload(data)
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
         if isinstance(data, dict):
@@ -40,9 +44,9 @@ class FederateRoom(RoomBase):
         return {"agent": agent_id, "accepted": True}
 
     def train_step(self, batch=None) -> dict:
+        """Federated averaging: merge all agent models into consensus."""
         if batch is None:
             return {"status": "ok", "message": "no batch", "preset": "federate"}
-        """Federated averaging: merge all agent models into consensus."""
         # Also process any batch tiles
         for tile in batch:
             sh = tile.get("state_hash", "")

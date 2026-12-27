@@ -76,6 +76,8 @@ class ReinforceRoom(RoomBase):
     Neural mode: actor-critic with PPO clipped objective.
     """
 
+    preset_name = "reinforce"  # schema registry key (plato_torch.schemas)
+
     def __init__(self, room_id="reinforce", gamma=0.99, lam=0.95,
                  clip_ratio=0.2, lr=3e-4, epochs_per_update=4,
                  state_dim=32, **kwargs):
@@ -155,7 +157,9 @@ class ReinforceRoom(RoomBase):
 
     # ── RoomBase interface ──
 
-    def feed(self, data=None, **kwargs):
+    def feed(self, data=None, strict: bool = False, **kwargs) -> dict:
+        if strict:
+            self.validate_payload(data)
         if isinstance(data, dict):
             reward = data.get("reward")
             if reward is None:
@@ -171,15 +175,15 @@ class ReinforceRoom(RoomBase):
             return {"status": "buffered"}
         return {"status": "invalid_data"}
 
-    def train_step(self, batch=None):
+    def train_step(self, batch=None) -> dict:
         if batch is None:
             return {"status": "ok", "message": "no batch", "preset": "reinforce"}
         return self.train()
 
-    def predict(self, input=None):
+    def predict(self, input=None) -> dict:
         return self.policy_query(str(input))
 
-    def export_model(self, format="json"):
+    def export_model(self, format: str = "json") -> bytes:
         model = {
             "room_id": self.room_id, "preset": "reinforce",
             "mode": "neural" if self._policy_net else "tabular",

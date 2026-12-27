@@ -13,6 +13,8 @@ except ImportError:
 
 class QLoRARoom(RoomBase):
     """Simulates QLoRA: 4-bit quantized base + LoRA adapters. Statistical fallback."""
+
+    preset_name = "qlora"  # schema registry key (plato_torch.schemas)
     
     def __init__(self, room_id: str = "qlora", **kwargs):
         super().__init__(room_id, preset="qlora", **kwargs)
@@ -29,7 +31,9 @@ class QLoRARoom(RoomBase):
         levels = 2 ** bits
         return round(value * levels) / levels
     
-    def feed(self, data=None, **kwargs) -> dict:
+    def feed(self, data=None, strict: bool = False, **kwargs) -> dict:
+        if strict:
+            self.validate_payload(data)
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
         if isinstance(data, dict):

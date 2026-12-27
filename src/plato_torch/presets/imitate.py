@@ -16,13 +16,17 @@ except ImportError:
 
 class ImitateRoom(RoomBase):
     """Clone expert behavior from demonstrations."""
+
+    preset_name = "imitate"  # schema registry key (plato_torch.schemas)
     
     def __init__(self, room_id: str = "imitate", **kwargs):
         super().__init__(room_id, preset="imitate", **kwargs)
         self._expert_actions = defaultdict(list)  # state_hash → list of (action, reward)
         self._clone_accuracy = defaultdict(float)
     
-    def feed(self, data=None, **kwargs) -> dict:
+    def feed(self, data=None, strict: bool = False, **kwargs) -> dict:
+        if strict:
+            self.validate_payload(data)
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
         if isinstance(data, dict):

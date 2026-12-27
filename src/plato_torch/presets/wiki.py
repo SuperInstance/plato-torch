@@ -50,6 +50,8 @@ class WikiRoom(RoomBase):
     Cheap models consume wiki entries to execute tasks.
     The ralph-wiggum pattern: try → stuck → wiki → continue.
     """
+
+    preset_name = "wiki"  # schema registry key (plato_torch.schemas)
     
     def __init__(self, room_id: str = "wiki", **kwargs):
         super().__init__(room_id, preset="wiki", **kwargs)
@@ -136,7 +138,9 @@ class WikiRoom(RoomBase):
             "needs_big_model": resolution is None,
         }
     
-    def feed(self, data=None, **kwargs) -> dict:
+    def feed(self, data=None, strict: bool = False, **kwargs) -> dict:
+        if strict:
+            self.validate_payload(data)
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
         if isinstance(data, dict):

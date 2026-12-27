@@ -14,13 +14,17 @@ except ImportError:
 class MetaLearnRoom(RoomBase):
     """Meta-learning: adapt to new tasks in 1-3 examples via nearest-task lookup."""
 
+    preset_name = "meta_learn"  # schema registry key (plato_torch.schemas)
+
     def __init__(self, room_id: str = "meta_learn", **kwargs):
         super().__init__(room_id, preset="meta_learn", **kwargs)
         self._task_centroids = {}   # task → {feature_hash → count}
         self._task_actions = {}     # task → {state_hash → best_action}
         self._buffer = defaultdict(list)
 
-    def feed(self, data=None, **kwargs) -> dict:
+    def feed(self, data=None, strict: bool = False, **kwargs) -> dict:
+        if strict:
+            self.validate_payload(data)
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
         if isinstance(data, dict):

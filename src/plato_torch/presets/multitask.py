@@ -14,6 +14,8 @@ except ImportError:
 
 class MultitaskRoom(RoomBase):
     """Train a shared backbone with task-specific heads."""
+
+    preset_name = "multitask"  # schema registry key (plato_torch.schemas)
     
     def __init__(self, room_id: str = "multitask", **kwargs):
         super().__init__(room_id, preset="multitask", **kwargs)
@@ -24,7 +26,9 @@ class MultitaskRoom(RoomBase):
     def add_task(self, task: str, loss_weight: float = 1.0):
         self._loss_weights[task] = loss_weight
     
-    def feed(self, data=None, **kwargs) -> dict:
+    def feed(self, data=None, strict: bool = False, **kwargs) -> dict:
+        if strict:
+            self.validate_payload(data)
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
         if isinstance(data, dict):

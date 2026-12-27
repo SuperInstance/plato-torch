@@ -15,6 +15,8 @@ except ImportError:
 
 class ActiveRoom(RoomBase):
     """Active learning room. Queries for labels on the most uncertain examples."""
+
+    preset_name = "active"  # schema registry key (plato_torch.schemas)
     
     def __init__(self, room_id: str = "active", **kwargs):
         super().__init__(room_id, preset="active", **kwargs)
@@ -23,7 +25,9 @@ class ActiveRoom(RoomBase):
         self._label_counts = defaultdict(lambda: defaultdict(int))
         self._queried = set()
     
-    def feed(self, data=None, **kwargs) -> dict:
+    def feed(self, data=None, strict: bool = False, **kwargs) -> dict:
+        if strict:
+            self.validate_payload(data)
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
         if isinstance(data, dict) and "input" in data and "label" in data:

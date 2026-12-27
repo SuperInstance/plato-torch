@@ -14,15 +14,19 @@ except ImportError:
 class ContrastiveRoom(RoomBase):
     """Statistical contrastive learner. No torch – just vector math on dicts of floats."""
 
-    def __init__(self, room_id="contrastive", **kw):
+    preset_name = "contrastive"  # schema registry key (plato_torch.schemas)
+
+    def __init__(self, room_id: str = "contrastive", **kw):
         super().__init__(room_id, **kw)
         self.vectors: dict[str, dict[str, float]] = {}
         self.sim_matrix: dict[str, dict[str, float]] = defaultdict(dict)
         self._triplets: list[dict] = []
 
     # ------------------------------------------------------------------
-    def feed(self, data=None):
+    def feed(self, data=None, strict: bool = False) -> None:
         """Accept {anchor, positive, negative} dicts. Each value is a feature dict."""
+        if strict:
+            self.validate_payload(data)
         if data is None:
             data = {"anchor": {"id": "a", "features": {"x": 1.0}},
                     "positive": {"id": "b", "features": {"x": 0.9}},

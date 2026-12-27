@@ -15,6 +15,8 @@ except ImportError:
 
 class FewshotRoom(RoomBase):
     """Few-shot/zero-shot: adapt to new tasks from minimal examples using nearest-prototype."""
+
+    preset_name = "fewshot"  # schema registry key (plato_torch.schemas)
     
     def __init__(self, room_id: str = "fewshot", **kwargs):
         super().__init__(room_id, preset="fewshot", **kwargs)
@@ -22,7 +24,9 @@ class FewshotRoom(RoomBase):
         self._prototypes = defaultdict(lambda: defaultdict(list))  # task → label → [features]
         self._all_tasks = set()
     
-    def feed(self, data=None, **kwargs) -> dict:
+    def feed(self, data=None, strict: bool = False, **kwargs) -> dict:
+        if strict:
+            self.validate_payload(data)
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
         if isinstance(data, dict):

@@ -15,6 +15,8 @@ except ImportError:
 
 class ContinualRoom(RoomBase):
     """Lifelong learning. EWC-inspired: protects important weights from catastrophic forgetting."""
+
+    preset_name = "continual"  # schema registry key (plato_torch.schemas)
     
     def __init__(self, room_id: str = "continual", **kwargs):
         super().__init__(room_id, preset="continual", **kwargs)
@@ -28,7 +30,9 @@ class ContinualRoom(RoomBase):
     def set_task(self, task: str):
         self._current_task = task
     
-    def feed(self, data=None, **kwargs) -> dict:
+    def feed(self, data=None, strict: bool = False, **kwargs) -> dict:
+        if strict:
+            self.validate_payload(data)
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
         if isinstance(data, dict):

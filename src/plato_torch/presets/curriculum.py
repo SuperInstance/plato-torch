@@ -15,6 +15,8 @@ except ImportError:
 
 class CurriculumRoom(RoomBase):
     """Curriculum learning room. Trains on easy examples first, progressively harder."""
+
+    preset_name = "curriculum"  # schema registry key (plato_torch.schemas)
     
     def __init__(self, room_id: str = "curriculum", **kwargs):
         super().__init__(room_id, preset="curriculum", **kwargs)
@@ -35,7 +37,9 @@ class CurriculumRoom(RoomBase):
         elif r > 0.3: return "medium"
         else: return "hard"
     
-    def feed(self, data=None, **kwargs) -> dict:
+    def feed(self, data=None, strict: bool = False, **kwargs) -> dict:
+        if strict:
+            self.validate_payload(data)
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
         if isinstance(data, dict):

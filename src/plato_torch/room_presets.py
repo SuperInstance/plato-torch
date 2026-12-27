@@ -1,4 +1,4 @@
-"""PLATO Room Preset Registry — 21 training methods, same API."""
+"""PLATO Room Preset Registry — 25 training methods, same API."""
 
 
 
@@ -69,12 +69,25 @@ PRESET_REGISTRY = {
                          "desc": "Neural instinct + symbolic rules blend"},
     "distill":          {"class": "DistillRoom",          "file": "distill.py",
                          "desc": "Teacher→student with temperature scaling"},
+
+    # Compiled knowledge / negative space / recursion / refraction
+    "wiki":             {"class": "WikiRoom",             "file": "wiki.py",
+                         "desc": "Big model compiles a wiki, cheap models consume it"},
+    "deadband":         {"class": "DeadbandRoom",         "file": "deadband.py",
+                         "desc": "Navigate by negative space — where the rocks are NOT"},
+    "fractal":          {"class": "FractalRoom",          "file": "fractal.py",
+                         "desc": "Inhabit, improve, remember — one rule at every scale"},
+    "refraction":       {"class": "RefractionRoom",       "file": "refraction.py",
+                         "desc": "Orthogonal intersections bend ideas into new spectra"},
 }
 
 # Quick lookup
 def get_preset(name: str):
     """Import and return the preset class by name."""
-    from presets import PRESET_MAP
+    try:
+        from .presets import PRESET_MAP
+    except ImportError:  # source layout: top-level module
+        from presets import PRESET_MAP  # type: ignore[no-redef]
     return PRESET_MAP.get(name)
 
 def list_presets():

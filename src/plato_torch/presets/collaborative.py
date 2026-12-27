@@ -1,4 +1,7 @@
 """CollaborativeRoom — Multi-agent knowledge sharing."""
+
+from __future__ import annotations
+
 import json
 
 try:
@@ -10,6 +13,8 @@ except ImportError:
 class CollaborativeRoom(RoomBase):
     """Merges knowledge dumps from multiple agents, produces consensus."""
 
+    preset_name = "collaborative"  # schema registry key (plato_torch.schemas)
+
     def __init__(self, room_id: str = "collaborative", **kwargs):
         super().__init__(room_id, **kwargs)
         self.knowledge: dict[str, list[dict]] = {}  # agent_id -> dumps
@@ -17,8 +22,10 @@ class CollaborativeRoom(RoomBase):
 
     # -- public API --
 
-    def feed(self, data=None) -> None:
+    def feed(self, data=None, strict: bool = False) -> None:
         """Accept {agent_id, knowledge_dump}."""
+        if strict:
+            self.validate_payload(data)
         if data is None: data = {}
         if isinstance(data, str): data = {"agent_id": "test", "knowledge_dump": data}
         data.setdefault("agent_id", "test")

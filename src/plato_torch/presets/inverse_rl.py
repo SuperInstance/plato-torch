@@ -13,13 +13,17 @@ except ImportError:
 
 class InverseRLRoom(RoomBase):
     """Watch an expert perform, infer what reward function they're optimizing."""
+
+    preset_name = "inverse_rl"  # schema registry key (plato_torch.schemas)
     
     def __init__(self, room_id: str = "inverse_rl", **kwargs):
         super().__init__(room_id, preset="inverse_rl", **kwargs)
         self._expert_states = defaultdict(list)  # state_hash → [actions]
         self._inferred_rewards = defaultdict(lambda: defaultdict(float))  # state → action → reward
     
-    def feed(self, data=None, **kwargs) -> dict:
+    def feed(self, data=None, strict: bool = False, **kwargs) -> dict:
+        if strict:
+            self.validate_payload(data)
         if data is None: data = {}
         if isinstance(data, str): data = {"data": data}
         if isinstance(data, dict):
